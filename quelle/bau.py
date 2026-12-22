@@ -1,5 +1,7 @@
 # Baut die ganze Website: Ordner website/ (echte Einzelseiten) und vorschau.html (alles in einer Datei).
 # Aufruf: python3 quelle/bau.py
+TESTBETRIEB=True   # Solange True, dürfen Suchmaschinen die Seite nicht aufnehmen. Zum Start auf False stellen.
+ADRESSE='https://abzockstaat.at'
 import re,os,json,base64,shutil
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 from helfer import B,L,PLUS,F,lp
@@ -49,7 +51,7 @@ seite('rechnungen','Rechnungen. Der Abzockstaat','Eine Zahl, die Quelle dazu und
 # Beiträge ---------------------------------------------------------------------------------------
 from urllib.parse import quote
 for n,a in enumerate(ART):
-    u=f'https://abzockstaat.at/{a["url"]}.html';nx=[ART[(n+1)%len(ART)],ART[(n+2)%len(ART)]]
+    u=f'{ADRESSE}/{a["url"]}';nx=[ART[(n+1)%len(ART)],ART[(n+2)%len(ART)]]
     tab='<table class="rech"><caption>'+a['beleg_titel']+'</caption><tbody>'+''.join(f'<tr><td>{x}</td><td>{y}</td></tr>' for x,y in a['beleg'])+'</tbody></table>'
     seite(a['url'],a['titel'],a['kurz'],f'''<main>{nav('artikel')}<article><header class="r akopf"><a class="zur" href="rechnungen.html">{LI}Alle Rechnungen</a><p class="gross">{a['zahl']}</p><div><h1>{a['titel']}</h1><p>{a['vor']}</p></div></header>
 <div class="abild">{B(a['bild'],a['alt'],a['bw'],a['bh'])}<p class="r">{a['bu']}</p></div>
@@ -75,24 +77,33 @@ seite('rechtliches','Impressum, Datenschutz, Offenlegung. Der Abzockstaat','Impr
 <section id="datenschutz"><h2>Datenschutz</h2><div><p>Verantwortlich: [Name und Kontakt]</p><p>Für die Leseprobe wird Ihre E-Mail-Adresse gespeichert, bis Sie sich abmelden. Der Versand beginnt erst, wenn Sie die Bestätigungsmail anklicken.</p><p>[Versanddienst, Hosting, Statistik, Speicherdauer und Ihre Rechte nach der DSGVO ergänzen, sobald die Dienste feststehen.]</p></div></section></div>
 {ENDK}</main>''')
 
+# Fehlerseite ------------------------------------------------------------------------------------
+seite('404','Seite nicht gefunden. Der Abzockstaat','Diese Seite gibt es nicht.',f'''<main>{nav('404')}<div class="r fehlt"><h1>Diese Seite gibt es nicht</h1><p>Vielleicht wurde sie verschoben. Alle Beiträge finden Sie in der Übersicht.</p><a class="knopf" href="rechnungen.html">Zu den Rechnungen</a></div>
+{ENDK}</main>''')
+
 # Stil: Grundlage, Startseite, Unterseiten -------------------------------------------------------
 css=open('basis.css').read()+'\n'+open('startseite.css').read()+open('unterseiten.css').read()
 js=open('basis.js').read()+open('website.js').read()
-FONT='https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..100,400..800&display=swap'
+schrift=open('schrift.css').read()
 O='../website/';shutil.rmtree(O+'bild',ignore_errors=True);os.makedirs(O+'bild',exist_ok=True)
 used=sorted({m for v in S.values() for m in re.findall(r'bild/(\w+)\.webp',v[2])})
 for n in used: shutil.copy(f'bild/{n}.webp',O+'bild/')
-open(O+'stil.css','w').write(css);open(O+'seite.js','w').write(js)
+for d in('schrift','teilen'): shutil.rmtree(O+d,ignore_errors=True);shutil.copytree(d,O+d)
+# Im Netz ohne .html und von der Wurzel aus, damit Verweise auch auf der Fehlerseite stimmen
+netz=lambda s:re.sub(r'(src|href)="(bild/)',r'\1="/\2',re.sub(r'href="([\w-]+)\.html(#[\w]+)?"',lambda m:f'href="/{"" if m[1]=="index" else m[1]}{m[2] or ""}"',s))
+open(O+'stil.css','w').write(schrift+css);open(O+'seite.js','w').write(js)
 for k,(t,d,body,c) in S.items():
     g=re.search(r'bild/(\w+)\.webp',body)[1] if 'bild/' in body else 'm_sockel'
     open(f'{O}{k}.html','w').write(f'''<!DOCTYPE html>
 <html lang="de-AT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{t}</title><meta name="description" content="{d}"><link rel="canonical" href="https://abzockstaat.at/{'' if k=='index' else k+'.html'}">
-<meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta property="og:image" content="https://abzockstaat.at/bild/{g}.webp"><meta property="og:locale" content="de_AT"><meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="{FONT}"><link rel="stylesheet" href="stil.css"></head>
-<body id="oben">{body}
-{FUSS}
-<script src="seite.js"></script></body></html>''')
+<title>{t}</title><meta name="description" content="{d}"><link rel="canonical" href="{ADRESSE}/{'' if k=='index' else k}"><link rel="icon" href="/zeichen.svg" type="image/svg+xml">
+<meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta property="og:image" content="{ADRESSE}/teilen/{g}.jpg"><meta property="og:type" content="{'article' if k.startswith('rechnung-') else 'website'}"><meta property="og:url" content="{ADRESSE}/{'' if k=='index' else k}"><meta property="og:locale" content="de_AT"><meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/schrift/archivo-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/stil.css"></head>
+<body id="oben">{netz(body)}
+{netz(FUSS)}
+<script src="/seite.js"></script></body></html>''')
+open(O+'zeichen.svg','w').write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#c8202b"/><path d="M8 15a10 10 0 0 1 20 0zM4 17h20a10 10 0 0 1-20 0z" fill="#ffd21f"/></svg>')
+open(O+'_headers','w').write('/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n'+('  X-Robots-Tag: noindex\n' if TESTBETRIEB else '')+'\n/schrift/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/bild/*\n  Cache-Control: public, max-age=86400\n')
 # Verweise prüfen
 for k,v in S.items():
     for h in re.findall(r'href="([^"]*)"',v[2]+FUSS):
@@ -103,8 +114,9 @@ for k,v in S.items():
 # Vorschau: alle Seiten in einer Datei, Seitenwechsel über die Adresse hinter dem Rautezeichen
 e=lambda o:json.dumps(o,ensure_ascii=False).replace('</','<\\/')
 D={k:[v[0],v[2]] for k,v in S.items()};P={n:base64.b64encode(open(f'bild/{n}.webp','rb').read()).decode() for n in used}
+einzel=re.sub(r'schrift/([\w-]+\.woff2)',lambda m:'data:font/woff2;base64,'+base64.b64encode(open('schrift/'+m[1],'rb').read()).decode(),schrift)
 o='../vorschau.html'
-open(o,'w').write(f'''<!DOCTYPE html><html lang="de-AT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Der Abzockstaat</title><link rel="stylesheet" href="{FONT}"><style>{css}</style></head><body><div id="oben"></div><div id="inhalt"></div>{FUSS}
+open(o,'w').write(f'''<!DOCTYPE html><html lang="de-AT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Der Abzockstaat</title><style>{einzel}{css}</style></head><body><div id="oben"></div><div id="inhalt"></div>{FUSS}
 <script>const S={e(D)},P={e(P)};</script><script>
 const U={{}};for(const n in P){{const b=atob(P[n]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);U[n]=URL.createObjectURL(new Blob([a],{{type:'image/webp'}}))}}
 {js}

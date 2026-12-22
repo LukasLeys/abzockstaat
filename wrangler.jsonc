@@ -1,0 +1,6 @@
+{
+  // Cloudflare: liefert den Ordner website/ als fertige Seiten aus
+  "name": "abzockstaat",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./website", "not_found_handling": "404-page" }
+}

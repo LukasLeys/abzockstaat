@@ -52,3 +52,4 @@ h1{font-weight:750;font-stretch:66%;letter-spacing:-.03em}
 @media(max-width:560px){.kopf ul{gap:0 15px}}
 .rech th{text-align:right;font-weight:500;padding-bottom:10px;border-bottom:1px solid #111;color:#50504e;padding-left:16px}.rech th:first-child{text-align:left;padding-left:0}.tarif tr:last-child td{border-top:0;font-weight:inherit}.tarif td{border-color:#c6c6c3}
 .atext aside p a{display:inline-flex;min-height:44px;align-items:center}
+.fehlt{padding-block:clamp(40px,12vh,140px) 140px}.fehlt h1{font-size:clamp(50px,8.4vw,136px);line-height:.9;max-width:8em}.fehlt p{font-size:22px;margin:26px 0 28px;max-width:28em}
