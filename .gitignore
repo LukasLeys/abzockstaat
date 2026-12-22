@@ -4,3 +4,4 @@ buchbilder/ren/
 .DS_Store
 .wrangler/
 node_modules/
+.dev.vars

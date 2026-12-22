@@ -1,9 +1,15 @@
-// Leseprobe-Formular: im Entwurf wird nichts verschickt, die Seite sagt das auch.
-document.addEventListener('submit', e => {
+// Leseprobe-Formular: ohne Seitenwechsel abschicken. Ohne JavaScript geht es über worker/index.js genauso.
+document.addEventListener('submit', async e => {
   const f = e.target.closest('.lp'); if (!f) return;
   e.preventDefault();
-  f.querySelector('[role=status]').textContent =
-    'Entwurf: Auf der echten Seite ginge jetzt eine Bestätigungsmail an ' + f.querySelector('input').value + '.';
+  const m = f.querySelector('.meldung'), k = f.querySelector('button');
+  if (!location.protocol.startsWith('http')) { m.textContent = 'Vorschau: Auf der echten Seite ginge jetzt eine Bestätigungsmail an ' + f.email.value + '.'; return; }
+  k.disabled = true; m.textContent = 'Wird gesendet.';
+  try {
+    const r = await fetch(f.action, {method: 'POST', headers: {accept: 'application/json'}, body: new URLSearchParams(new FormData(f))});
+    const d = await r.json(); m.textContent = d.text; if (d.ok) f.reset();
+  } catch { m.textContent = 'Keine Verbindung. Bitte versuchen Sie es noch einmal.'; }
+  k.disabled = false;
 });
 // Sprungmarken selbst ansteuern, damit sie auch in der gebündelten Datei funktionieren
 document.addEventListener('click', e => {

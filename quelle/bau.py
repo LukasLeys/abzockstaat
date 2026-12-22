@@ -6,7 +6,7 @@ import re,os,json,base64,shutil
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 from helfer import B,L,PLUS,F,lp
 from beitraege import ART,PROBE,GEPRUEFT
-start=open('startseite.html').read()
+start=open('startseite.html').read().replace('{{LESEPROBE}}',lp())
 PF='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="{}"/></svg>'
 RE,LI=PF.format('M2 10h16M11 3l7 7-7 7'),PF.format('M18 10H2M9 3l-7 7 7 7')
 nb=lambda s:re.sub(r'(?<=[\d.]) (?=(€|%|Euro|Cent|Mrd|Milliarden|Prozent|Liter))','\u00a0',s)
@@ -14,7 +14,7 @@ def nav(k):
     M=[('buch','Das Buch'),('rechnungen','Rechnungen'),('autor','Autor')]
     cur=lambda p:' aria-current="page"' if k==p else ''
     return f'<header class="r k kopf"><a href="index.html"{cur("index")}><strong>Der Abzockstaat</strong></a><nav aria-label="Hauptmenü"><ul>'+''.join(f'<li><a href="{p}.html"{cur(p)}>{t}</a></li>' for p,t in M)+'<li><a href="#leseprobe">Leseprobe</a></li></ul></nav></header>'
-FUSS='''<footer class="gfuss"><div class="r"><div><strong>Der Abzockstaat</strong><p>Ein Buch von Lukas Leys über Steuern, Ausgaben und Vorschriften in Österreich. In Arbeit.</p></div><ul><li><a href="buch.html">Das Buch</a></li><li><a href="rechnungen.html">Rechnungen</a></li><li><a href="autor.html">Autor</a></li></ul><ul><li><a href="#leseprobe">Leseprobe</a></li><li><a href="buch.html#fragen">Fragen</a></li><li><a href="autor.html#fehler">Fehler melden</a></li></ul><ul><li><a href="rechtliches.html#impressum">Impressum</a></li><li><a href="rechtliches.html#datenschutz">Datenschutz</a></li><li><a href="rechtliches.html#offenlegung">Offenlegung</a></li></ul></div></footer>'''
+FUSS='''<footer class="gfuss"><div class="r"><div><strong>Der Abzockstaat</strong><p>Ein Buch von Lukas Leys über Steuern, Ausgaben und Vorschriften in Österreich. In Arbeit.</p></div><ul><li><a href="buch.html">Das Buch</a></li><li><a href="rechnungen.html">Rechnungen</a></li><li><a href="autor.html">Autor</a></li></ul><ul><li><a href="index.html#leseprobe">Leseprobe</a></li><li><a href="buch.html#fragen">Fragen</a></li><li><a href="autor.html#fehler">Fehler melden</a></li></ul><ul><li><a href="rechtliches.html#impressum">Impressum</a></li><li><a href="rechtliches.html#datenschutz">Datenschutz</a></li><li><a href="rechtliches.html#offenlegung">Offenlegung</a></li></ul></div></footer>'''
 ENDE=start[start.index('<section class="ende"'):start.index('</main>')]
 ENDK=f'<section class="endk" id="leseprobe"><div class="r"><h2>Das erste Kapitel lesen</h2>{lp()}</div></section>'
 def faq(ix): return '<div class="faq">'+''.join(f'<details{" open" if n==0 else ""}><summary>{F[i][0]}{PLUS}</summary><p>{F[i][1]}</p></details>' for n,i in enumerate(ix))+'</div>'
@@ -74,12 +74,24 @@ seite('autor','Lukas Leys. Der Abzockstaat','Wer das Buch schreibt und wie die R
 seite('rechtliches','Impressum, Datenschutz, Offenlegung. Der Abzockstaat','Impressum, Offenlegung und Datenschutz.',f'''<main>{nav('recht')}<div class="r recht"><h1>Rechtliches</h1>
 <section id="impressum"><h2>Impressum</h2><div><p>[Vor- und Nachname]<br>[Straße und Hausnummer]<br>[PLZ und Ort], Österreich</p><p>E-Mail: [Adresse]<br>[Falls vorhanden: Unternehmensgegenstand, UID, Firmenbuchnummer, Gewerbebehörde]</p></div></section>
 <section id="offenlegung"><h2>Offenlegung</h2><div><p>Medieninhaber: [Name, Wohnort oder Sitz]</p><p>Grundlegende Richtung: Diese Website informiert über Steuern, öffentliche Ausgaben und Vorschriften in Österreich und bewirbt das Buch „Der Abzockstaat“ von Lukas Leys.</p></div></section>
-<section id="datenschutz"><h2>Datenschutz</h2><div><p>Verantwortlich: [Name und Kontakt]</p><p>Für die Leseprobe wird Ihre E-Mail-Adresse gespeichert, bis Sie sich abmelden. Der Versand beginnt erst, wenn Sie die Bestätigungsmail anklicken.</p><p>[Versanddienst, Hosting, Statistik, Speicherdauer und Ihre Rechte nach der DSGVO ergänzen, sobald die Dienste feststehen.]</p></div></section></div>
+<section id="datenschutz"><h2>Datenschutz</h2><div><p>Verantwortlich: [Name und Kontakt]</p><p>Leseprobe: Wenn Sie sich anmelden, speichern wir Ihre E-Mail-Adresse, den Zeitpunkt der Anmeldung und der Bestätigung sowie den Wortlaut, dem Sie zugestimmt haben. Wir verwenden die Adresse nur, um Ihnen das erste Kapitel und neue Rechnungen zu schicken. Grundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO).</p><p>Ohne Bestätigung wird Ihre Adresse nach etwa einer Woche gelöscht, nach einer Abmeldung sofort.</p><p>Dienste: Cloudflare liefert diese Website aus und speichert die Adressliste in der Europäischen Union. Dabei wird Ihre IP-Adresse verarbeitet, auch zum Schutz vor Missbrauch. Die E-Mails verschickt Brevo mit Sitz in Frankreich.</p><p>Cookies und Besucherstatistik gibt es auf dieser Website keine.</p><p>Sie können Auskunft, Berichtigung, Löschung, Einschränkung und Übertragung Ihrer Daten verlangen und Ihre Einwilligung jederzeit widerrufen. Beschwerden nimmt die Österreichische Datenschutzbehörde entgegen.</p><p>[Vor dem Start prüfen lassen: Auftragsverarbeitungsverträge, Übermittlung in Drittländer durch Cloudflare, Speicherdauer beim Versanddienst.]</p></div></section></div>
 {ENDK}</main>''')
 
 # Fehlerseite ------------------------------------------------------------------------------------
 seite('404','Seite nicht gefunden. Der Abzockstaat','Diese Seite gibt es nicht.',f'''<main>{nav('404')}<div class="r fehlt"><h1>Diese Seite gibt es nicht</h1><p>Vielleicht wurde sie verschoben. Alle Beiträge finden Sie in der Übersicht.</p><a class="knopf" href="rechnungen.html">Zu den Rechnungen</a></div>
 {ENDK}</main>''')
+
+# Seiten rund um die Anmeldung (worker/index.js leitet hierher) ----------------------------------
+def kurz(k,h1,text,rest): seite(k,h1+'. Der Abzockstaat',text,f'''<main>{nav(k).replace('#leseprobe','index.html#leseprobe')}<div class="r fehlt"><h1>{h1}</h1><p>{text}</p>{rest}</div></main>''')
+def frage(ziel,knopf): return f'<form action="/api/{ziel}" method="post"><input type="hidden" name="t" value=""><button class="knopf">{knopf}</button></form>'
+LESEN='<a class="knopf" href="rechnungen.html">Rechnungen lesen</a>';NOCHMAL='<a class="knopf" href="index.html#leseprobe">Noch einmal anmelden</a>'
+kurz('fast-geschafft','Fast geschafft','Wir haben Ihnen eine E-Mail geschickt. Bitte bestätigen Sie dort Ihre Adresse. Nichts angekommen? Schauen Sie auch im Spam-Ordner nach.',LESEN)
+kurz('nicht-angemeldet','Das hat nicht geklappt','Ihre Anmeldung ist nicht angekommen und Ihre Adresse wurde nicht gespeichert. Bitte prüfen Sie die Adresse oder versuchen Sie es später noch einmal.',NOCHMAL)
+kurz('bestaetigen','Anmeldung bestätigen','Sie bekommen das erste Kapitel, sobald es fertig ist, und neue Rechnungen per E-Mail.',frage('bestaetigen','Ja, bitte schicken'))
+kurz('angemeldet','Sie sind angemeldet','Das erste Kapitel kommt per E-Mail, sobald es fertig ist. Bis dahin gibt es schon einiges zum Nachrechnen.',LESEN)
+kurz('link-abgelaufen','Dieser Link gilt nicht mehr','Links zum Bestätigen gelten sieben Tage. Melden Sie sich einfach noch einmal an.',NOCHMAL)
+kurz('abmelden','Abmelden','Ihre Adresse wird sofort gelöscht. Sie bekommen dann keine E-Mails mehr.',frage('abmelden','Jetzt abmelden'))
+kurz('abgemeldet','Sie sind abgemeldet','Ihre Adresse ist gelöscht.',LESEN)
 
 # Stil: Grundlage, Startseite, Unterseiten -------------------------------------------------------
 css=open('basis.css').read()+'\n'+open('startseite.css').read()+open('unterseiten.css').read()

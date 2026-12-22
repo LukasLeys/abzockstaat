@@ -1,6 +1,17 @@
 {
-  // Cloudflare: liefert den Ordner website/ als fertige Seiten aus
+  // Cloudflare: liefert den Ordner website/ aus, worker/ kümmert sich nur um die Anmeldung
   "name": "abzockstaat",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./website", "not_found_handling": "404-page" }
+  "assets": {
+    "directory": "./website",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/bestaetigen", "/abmelden"]
+  },
+  // Adressliste, wird beim ersten Hochladen von selbst angelegt
+  "durable_objects": { "bindings": [{ "name": "LISTE", "class_name": "Liste" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Liste"] }],
+  // Höchstens 5 Anmeldungen pro Minute und Anschluss
+  "ratelimits": [{ "name": "BREMSE", "namespace_id": "7301", "simple": { "limit": 5, "period": 60 } }]
 }
