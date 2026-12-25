@@ -58,7 +58,7 @@ const BEISPIELE: [string, Partial<Szenario>][] = [
 
 // ---------------------------------------------------------------- Hebel
 const wertText = (h: Hebel, w: number) => {
-  const st = h.schritt >= 1 ? 0 : h.schritt >= 0.1 ? 1 : 2
+  const st = h.schritt >= 1 ? 0 : Number.isInteger(+(h.schritt * 10).toFixed(6)) && Number.isInteger(+(h.basis * 10).toFixed(6)) ? 1 : 2
   const t = h.einheit === '€/Std.' ? nf(2).format(w) : nf(st, h.einheit === '%' ? 0 : st).format(w)
   return `${h.basis === 0 && w > 0 ? '+' : ''}${t} ${h.einheit}`.replace('-', '−')
 }
