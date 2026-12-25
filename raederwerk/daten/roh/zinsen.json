@@ -1,0 +1,44 @@
+{
+ "zins_unternehmen_neu": {
+  "reihe": "BBIM1/M.DE.B.A2A.A.R.A.2240.EUR.N",
+  "titel": "Effektivzinssätze Banken DE / Neugeschäft / Kredite an nichtfinanzielle Kapitalgesellschaften, insgesamt / SUD939A",
+  "monat": "2026-10",
+  "wert": 3.73
+ },
+ "zins_wohnbau_neu": {
+  "reihe": "BBIM1/M.DE.B.A2C.A.R.A.2250.EUR.N",
+  "titel": "Effektivzinssätze Banken DE / Neugeschäft / Wohnungsbaukredite an private Haushalte insgesamt / SUD131Z",
+  "monat": "2026-10",
+  "wert": 4.26
+ },
+ "zins_konsum_neu": {
+  "reihe": "BBIM1/M.DE.B.A2B.A.R.A.2250.EUR.N",
+  "titel": "Effektivzinssätze Banken DE / Neugeschäft / Konsumentenkredite an private Haushalte insgesamt / SUD130Z",
+  "monat": "2026-10",
+  "wert": 8.86
+ },
+ "zins_tagesgeld": {
+  "reihe": "BBIM1/M.DE.B.L21.A.R.A.2250.EUR.N",
+  "titel": "Effektivzinssätze Banken DE / Neugeschäft / Einlagen privater Haushalte, täglich fällig / SUD101",
+  "monat": "2026-10",
+  "wert": 0.54
+ },
+ "zins_termingeld_neu": {
+  "reihe": "BBIM1/M.DE.B.L22.F.R.A.2250.EUR.N",
+  "titel": "Effektivzinssätze Banken DE / Neugeschäft / Einlagen privater Haushalte, vereinbarte Laufzeit bis 1 Jahr / SUD102",
+  "monat": "2026-10",
+  "wert": 2.54
+ },
+ "rendite_bund_10j": {
+  "reihe": "BBSIS/M.I.ZST.ZI.EUR.S1311.B.A604.R10XX.R.A.A._Z._Z.A",
+  "titel": "Zinsstrukturkurve (Svensson-Methode) / Börsennotierte Bundeswertpapiere / 10,0 Jahr(e) RLZ / Monatswerte",
+  "monat": "2026-11",
+  "wert": 3.34
+ },
+ "einlagensatz": {
+  "reihe": "BBIN1/M.D0.ECB.ECBFAC.EUR.ME",
+  "titel": "Zinssatz der EZB für die Einlagefazilität / Stand am Monatsende / SU0200",
+  "monat": "2026-12",
+  "wert": 2.75
+ }
+}
