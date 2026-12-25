@@ -1,0 +1,20 @@
+{
+  "name": "raederwerk",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "daten": "python3 daten/hole.py && node daten/kalibriere.ts",
+    "anpassen": "node daten/anpassen.ts",
+    "pruefen": "node --test \"pruefung/*.test.ts\"",
+    "typen": "tsc",
+    "bauen": "node bauen.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

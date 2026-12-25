@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext", "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "resolveJsonModule": true, "skipLibCheck": true,
+    "erasableSyntaxOnly": true, "types": ["node"]
+  },
+  "include": ["src", "pruefung", "daten", "bauen.ts"]
+}

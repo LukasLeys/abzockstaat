@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>TITEL</title>
+<meta name="claude:search" content="Interaktives Wirtschaftsmodell für Deutschland. Man verstellt Leitzins, Mindestlohn, Steuern oder Abgaben und sieht an einem Räderwerk, wie sich BIP, Preise, Löhne, Kredite, Branchen und Einkommensgruppen über zehn Jahre bewegen.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Ein rechenbares Modell der deutschen Volkswirtschaft: Hebel verstellen, Wirkung sehen.">
+<!--ROBOTS-->
+<style>/*STIL*/</style>
+</head>
+<body>
+<header>
+  <h1>Räderwerk</h1>
+  <p>Verstellen Sie einen Hebel. Das Modell rechnet, was sich in der deutschen Wirtschaft mitbewegt, wie stark und wie schnell.</p>
+</header>
+<nav id="beispiele" aria-label="Beispiele"></nav>
+<main>
+  <section id="hebel" aria-label="Hebel"></section>
+  <div id="ergebnis">
+    <section id="werk" aria-label="Räderwerk">
+      <p id="satz" aria-live="polite"></p>
+      <svg id="raeder" role="group" aria-label="Zahnräder der Volkswirtschaft"></svg>
+      <div id="zeitleiste">
+        <button id="abspielen" type="button">Abspielen</button>
+        <label for="zeit">Zeit</label><input id="zeit" type="range" min="0" max="39" value="11">
+        <output id="zeittext" for="zeit"></output>
+      </div>
+      <p class="klein"><span class="farbe steigt"></span> steigt gegenüber dem Basispfad <span class="farbe faellt"></span> fällt. Je größer die Wirkung, desto größer und kräftiger das Rad. Rad oder Verbindung antippen für die Erklärung.</p>
+      <button type="button" id="bild">Räderwerk als Bild speichern</button>
+    </section>
+    <section id="verlauf"><div class="kopfzeile"><h2>Verlauf über zehn Jahre</h2><label class="wahl">Weitere Größe <select id="groesse"></select></label></div>
+      <div id="kurven"></div><p class="klein" id="bandstand" aria-live="polite"></p>
+      <details id="tabelle"><summary>Alle Größen als Tabelle</summary><div class="scroll" id="wertetafel"></div></details></section>
+    <section id="verteilung"><h2 id="vtitel">Wer gewinnt, wer verliert</h2><div class="zwei"><div id="zehntel"></div><div id="typen"></div></div></section>
+    <section id="branchen"><div class="kopfzeile"><h2>Branchen und Güter</h2><div id="branchenwahl" class="wahlreihe" role="group" aria-label="Anzeige"></div></div><div class="zwei"><div id="branchenbalken"></div><div id="zweckbalken"></div></div></section>
+    <section id="staat"><h2>Was es den Staat kostet oder bringt</h2><div class="zwei"><div id="steuern"></div><div id="kanaele"></div></div></section>
+    <section id="privatteil" hidden></section>
+  </div>
+</main>
+<section id="annahmen"></section>
+<section id="gleichungen"></section>
+<section id="pruefung"></section>
+<section id="grenzen">
+  <h2>Was das Modell nicht kann</h2>
+  <ul>
+    <li>Es sagt keine Konjunktur voraus. Es beantwortet nur, was anders wäre, wenn ein Hebel anders stünde.</li>
+    <li>Es ist nachfragegetrieben, wie das Modell der Bundesbank. Mehr Anreize zu arbeiten oder zu investieren wirken nur langsam und klein. Wer an starke Angebotswirkungen glaubt, findet sie hier nicht.</li>
+    <li>Zinsschritte wirken eher zu schwach. Rückwirkungen über die Partnerländer im Euroraum fehlen.</li>
+    <li>Abwanderung, Steuerflucht und Folgen für Erfindungen sind nicht enthalten. Hohe Sätze für Spitzenverdiener bringen in Wirklichkeit vermutlich weniger ein.</li>
+    <li>Sehr große Eingriffe liegen außerhalb dessen, was je beobachtet wurde. Dort sind die Zahlen nur grobe Anhaltspunkte.</li>
+    <li>Haushalte sind aus veröffentlichten Tabellen nachgebildet, nicht aus Einzeldaten. Das oberste Prozent ist besonders unsicher.</li>
+  </ul>
+  <p class="klein">Daten: Eurostat (Gesamtrechnungen 2024, Input-Output-Tabelle 2022, EU-SILC, Verbrauchsstichprobe), Deutsche Bundesbank (Zinsen). Steuer- und Sozialrecht: Stand 1. Juli 2026. Leitzins: Stand 23. Dezember 2026.</p>
+</section>
+<div id="leiste" aria-hidden="true"></div>
+<dialog id="karte" aria-labelledby="kartentitel"></dialog>
+<script>/*SKRIPT*/</script>
+</body>
+</html>

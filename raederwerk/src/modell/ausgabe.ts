@@ -9,6 +9,7 @@ import type { Szenario } from './szenario.ts'
 export const REIHEN: { id: string; name: string; einheit: '%' | 'Pkt.' | 'Mrd. €'; gruppe: string }[] = [
   { id: 'y', name: 'Bruttoinlandsprodukt', einheit: '%', gruppe: 'Wirtschaftsleistung' },
   { id: 'c', name: 'Privater Konsum', einheit: '%', gruppe: 'Wirtschaftsleistung' },
+  { id: 'g', name: 'Staatskonsum', einheit: '%', gruppe: 'Wirtschaftsleistung' },
   { id: 'iu', name: 'Unternehmensinvestitionen', einheit: '%', gruppe: 'Wirtschaftsleistung' },
   { id: 'iw', name: 'Wohnungsbau', einheit: '%', gruppe: 'Wirtschaftsleistung' },
   { id: 'x', name: 'Exporte', einheit: '%', gruppe: 'Wirtschaftsleistung' },
@@ -49,10 +50,13 @@ function gini(einkommen: number[]): number {
 const GINI0 = gini(EINKOMMEN0.map((e) => e.netto))
 
 /** Eine Zeitreihe über 40 Quartale in Anzeigeeinheiten. */
+const lohnsummen = kal.branchen.map((b) => b.produktion * b.lohnAnteil), lohnsumme0 = lohnsummen.reduce((a, b) => a + b, 0)
 export function reihe(z: Lauf, id: string): number[] {
   const { v, vek } = z
   const f = (g: (t: number) => number) => Array.from({ length: QUARTALE }, (_, q) => g(q + VOR))
   if (id === 'inflation') return f((t) => 100 * (v.pC[t] - v.pC[t - 4]))
+  // Angezeigt wird der Durchschnittslohn: allgemeine Lohnentwicklung und Mindestlohnwirkung zusammen
+  if (id === 'w') return f((t) => 100 * ((1 + v.w[t]) * (1 + vek.mlBranche.reduce((s, m, j) => s + m[t] * lohnsummen[j], 0) / lohnsumme0) - 1))
   if (id === 'gini') return f((t) => 100 * (gini(EINKOMMEN0.map((e, g) => (e.netto * (1 + vek.yd[g][t])) / (1 + vek.pG[g][t]))) - GINI0))
   if (id === 'nettoReal') return f((t) => { let s = 0, b = 0; for (let g = 0; g < NG; g++) { const n = EINKOMMEN0[g].lohn; b += n; s += n * vek.netto[g][t] } return 100 * ((1 + s / b) / (1 + v.pC[t]) - 1) })
   return f((t) => (id === 'steuereinnahmen' || id === 'saldo' || id === 'schulden' ? 1 : 100) * v[id][t])
