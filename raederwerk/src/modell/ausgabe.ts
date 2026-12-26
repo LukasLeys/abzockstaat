@@ -1,8 +1,8 @@
 /** Auswertung eines Laufs: Zeitreihen, Verteilung, Kanäle und Unsicherheitsband. */
-import kal from './kalibrierung.json' with { type: 'json' }
+import { F, kal, PARAMETER, TEXTE } from '#land'
 import { EINS, GITTER, lies, MASSE } from './haushalte.ts'
 import { EINKOMMEN0, KONTEN0, NB, NG, NT, NZ, QUARTALE, rechne, SKALA, T0, tarifZeile, VOR, type Ergebnis, type Lauf } from './modell.ts'
-import { PARAMETER, zentralwerte, type ParamName, type Werte } from './parameter.ts'
+import { zentralwerte, type ParamName, type Werte } from './parameter.ts'
 import type { Szenario } from './szenario.ts'
 
 /** Zeitreihen, die Oberfläche und Export anbieten. Faktor 100 macht aus Anteilen Prozent. */
@@ -38,6 +38,7 @@ export const REIHEN: { id: string; name: string; einheit: '%' | 'Pkt.' | 'Mrd. �
   { id: 'schuldenquote', name: 'Schuldenquote', einheit: 'Pkt.', gruppe: 'Staat' },
   { id: 'gini', name: 'Ungleichheit (Gini × 100)', einheit: 'Pkt.', gruppe: 'Arbeit und Einkommen' },
 ]
+for (const r of REIHEN) r.name = TEXTE.reihen[r.id] ?? r.name
 const anteile = kal.gruppen.map((g) => g.anteil)
 /** Gini-Koeffizient zwischen den zwölf Gruppen, gewichtet nach Köpfen. */
 function gini(einkommen: number[]): number {
@@ -83,7 +84,7 @@ export function typwerte(z: Lauf, q: number): number[] {
       return l * x * (basis ? 1 : 1 + 0.65 * v.e[t]) + m.selbst[i] * (basis ? 1 : nominal) + T.rente[i] * (basis ? 1 : 1 + v.rentenanpassung[t]) +
         ((KONTEN0.dividendeErhaelt.HH * m.kapital[i]) / kapital) * (basis ? 1 : 1 + v.dividende[t]) - SKALA.steuer * st - SKALA.beitragAN * lies(T.beitragAN[i], x) +
         SKALA.grundsicherung * lies(T.grundsicherung[i], x) * (basis ? 1 : 1 + 0.5 * v.pC[t - 3]) + T.kindergeld[i][EINS] -
-        (basis ? 0 : (v.estZusatz[t] * T0.typ.steuer[i][EINS] * SKALA.steuer) / KONTEN0.est + (0.5 * v.svZusatz[t] * T0.typ.beitragAN[i][EINS] * SKALA.beitragAN) / (0.55 * KONTEN0.beitraege))
+        (basis ? 0 : (v.estZusatz[t] * T0.typ.steuer[i][EINS] * SKALA.steuer) / KONTEN0.est + (0.5 * v.svZusatz[t] * T0.typ.beitragAN[i][EINS] * SKALA.beitragAN) / (F.anAnteil * KONTEN0.beitraege))
     }
     return 100 * (netto(z.T.typ, false) / netto(T0.typ, true) / (1 + preis[i]) - 1)
   })

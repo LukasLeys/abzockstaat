@@ -4,6 +4,8 @@
  * sofern der Name nicht auf _m (je Monat) endet.
  */
 
+import type { Abrechnung, Haushalt } from '../typen.ts'
+
 export interface Recht {
   grundfreibetrag: number
   zone2: number // Ende der ersten Progressionszone
@@ -37,7 +39,7 @@ export interface Recht {
   unterhaltsvorschuss_m: number // je Kind bei Alleinerziehenden (Altersstufe 6 bis 11)
 }
 
-export const RECHT_2026: Recht = {
+export const RECHT: Recht = {
   grundfreibetrag: 12348,
   zone2: 17799,
   zone3: 69878,
@@ -75,30 +77,6 @@ export const TARIF_BETRAEGE = [
   'grundfreibetrag', 'zone2', 'zone3', 'zone4', 'soliFreigrenze', 'sparerpauschbetrag', 'werbungskosten',
   'kinderfreibetrag', 'entlastungAlleinerziehend',
 ] as const
-
-export interface Haushalt {
-  erwachsene: 1 | 2
-  kinder: number
-  alterKinder?: number
-  lohn: [number, number] // Bruttolöhne der beiden Erwachsenen
-  selbst: number // Einkünfte aus selbständiger Tätigkeit
-  rente: number
-  kapital: number
-  warmmiete_m: number
-}
-
-export interface Abrechnung {
-  brutto: number
-  einkommensteuer: number // ohne Kindergeldverrechnung, einschließlich Solidaritätszuschlag
-  kapitalsteuer: number
-  beitragAN: number // Arbeitnehmer, Selbständige, Rentner
-  beitragAG: number
-  beitragRV: number // Bemessungsgrundlagen für die Aufteilung auf die Zweige
-  kindergeld: number // einschließlich Unterhaltsvorschuss
-  grundsicherung: number
-  wohngeldKiz: number
-  netto: number
-}
 
 /** Einkommensteuertarif nach § 32a EStG in der Form stückweise linearer Grenzsteuersätze. */
 export function tarif(zvE: number, r: Recht): number {
@@ -258,7 +236,7 @@ export function abrechnen(h: Haushalt, r: Recht): Abrechnung {
 
   return {
     brutto, einkommensteuer, kapitalsteuer, beitragAN,
-    beitragAG: s1.ag + s2.ag, beitragRV: s1.rvGes + s2.rvGes,
+    beitragAG: s1.ag + s2.ag,
     kindergeld: kindergeld + unterhalt, grundsicherung, wohngeldKiz,
     netto: vorTransfer + kindergeld + unterhalt + grundsicherung + wohngeldKiz,
   }

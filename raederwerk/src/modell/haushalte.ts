@@ -3,8 +3,8 @@
  * verdichtet das Ergebnis auf zwölf Einkommensgruppen und sechs Haushaltstypen. Für die Simulation
  * liegen Steuern und Leistungen als Tabelle über dem Lohnfaktor vor; dazwischen wird interpoliert.
  */
-import kal from './kalibrierung.json' with { type: 'json' }
-import { abrechnen, RECHT_2026, type Haushalt, type Recht } from './recht.ts'
+import { abrechnen, kal, RECHT, type Recht } from '#land'
+import type { Haushalt } from '../land/typen.ts'
 
 export const NG = kal.gruppen.length
 export const NT = 6
@@ -14,7 +14,7 @@ const NW = GITTER.length
 interface Zelle { typ: number; gruppe: number; gewicht: number; h: Haushalt }
 export const ZELLEN: Zelle[] = (kal.haushalte as number[][]).map((z) => ({
   typ: z[0], gruppe: z[1], gewicht: z[2] / 1000, // Mio. Haushalte mal Euro ergibt Mrd. Euro
-  h: { erwachsene: z[3] as 1 | 2, kinder: z[4], lohn: [z[5], z[6]], selbst: z[7], rente: z[8], kapital: z[9], warmmiete_m: z[10] },
+  h: { erwachsene: z[3] as 1 | 2, kinder: z[4], lohn: [z[5], z[6]], selbst: z[7], rente: z[8], kapital: z[9], warmmiete_m: z[10], ...(z[11] ? { ohneHilfe: true } : {}) },
 }))
 
 const POSTEN = ['steuer', 'beitragAN', 'beitragAG', 'grundsicherung', 'kindergeld'] as const
@@ -72,4 +72,4 @@ const bau = (je: typeof jeGruppe) => ({
   paare: je((h) => (h.erwachsene === 2 ? (h.lohn[0] > 0 ? 1 : 0) + (h.lohn[1] > 0 ? 1 : 0) : 0)),
 })
 export const MASSE = { gruppe: bau(jeGruppe), typ: bau(jeTyp) }
-export const BASIS_TABELLEN = tabellieren(RECHT_2026)
+export const BASIS_TABELLEN = tabellieren(RECHT)

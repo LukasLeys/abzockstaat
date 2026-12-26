@@ -518,3 +518,7 @@ Jede Stufe endet mit etwas, das läuft und geprüft ist.
 22. Einkommensteuertarif 2026, § 32a EStG: https://www.gesetze-im-internet.de/estg/__32a.html
 23. Rechengrößen der Sozialversicherung 2026: https://www.bundesregierung.de/breg-de/aktuelles/beitragsbemessungsgrenzen-2386514
 24. Bürgergeld-Regelsätze 2026: https://www.bundesregierung.de/breg-de/aktuelles/nullrunde-buergergeld-2383676
+
+## Nachtrag: Österreich (26. Dezember 2026)
+
+Dieselbe Rechenmaschine läuft für zwei Länder. Alles Landesspezifische liegt in `raederwerk/src/land/`. Österreich hat eigene Daten, eigenes Steuer- und Sozialrecht (Stand 1. Juli 2026) und eigene Hebel wie Kommunalsteuer, FLAF, 13. und 14. Gehalt und Familienbonus. Vorbilder für die Anpassung sind Modellrechnungen der Nationalbank (Working Paper 132) und des Fiskalrats. Die Gegenfinanzierung zielt dort auf den Schuldenstand statt auf die Schuldenquote, weil Kürzungen das BIP so stark senken, dass eine Regel auf die Quote aufschaukelt.

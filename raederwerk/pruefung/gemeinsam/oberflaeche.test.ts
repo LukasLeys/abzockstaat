@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { REIHEN } from '../src/modell/ausgabe.ts'
-import { GLEICHUNGEN } from '../src/modell/modell.ts'
-import { HEBEL, LEER, type HebelName, type Szenario } from '../src/modell/szenario.ts'
-import { RAEDER, VERBINDUNGEN, VERBINDUNGEN_KLEIN } from '../src/oberflaeche/raeder.ts'
-import { dekodieren, kodieren } from '../src/oberflaeche/teilen.ts'
+import { REIHEN } from '../../src/modell/ausgabe.ts'
+import { GLEICHUNGEN } from '../../src/modell/modell.ts'
+import { HEBEL, LEER, type HebelName, type Szenario } from '../../src/modell/szenario.ts'
+import { RAEDER, VERBINDUNGEN, VERBINDUNGEN_KLEIN } from '../../src/oberflaeche/raeder.ts'
+import { dekodieren, kodieren } from '../../src/oberflaeche/teilen.ts'
 
 test('Teilen-Link gibt jedes Szenario unverändert zurück', () => {
   for (const seite of ['min', 'max'] as const) {
     const s: Szenario = { ...LEER, hebel: {}, dauer: {}, finanzierung: 'mwst', sozialversicherung: 'beitrag', zinsregel: true, tarifAufRaedern: true }
-    for (const k of Object.keys(HEBEL) as HebelName[]) if (HEBEL[k][seite] !== HEBEL[k].basis) s.hebel[k] = HEBEL[k][seite]
+    for (const k of Object.keys(HEBEL) as HebelName[]) if (HEBEL[k]![seite] !== HEBEL[k]!.basis) s.hebel[k] = HEBEL[k]![seite]
     s.dauer.leitzins = 4
     const text = kodieren(s)
     assert.match(text, /^[a-zA-Z0-9-]+$/)
@@ -18,7 +18,7 @@ test('Teilen-Link gibt jedes Szenario unverändert zurück', () => {
 })
 test('Kaputte Links und äußere Schocks in der öffentlichen Fassung werden ignoriert', () => {
   assert.deepEqual(dekodieren('s-leitzins-abc--constructor-1--energiepreis-100', false).hebel, {})
-  assert.equal(dekodieren('s-mindestlohn-9999', false).hebel.mindestlohn, HEBEL.mindestlohn.max)
+  assert.equal(dekodieren('s-mindestlohn-9999', false).hebel.mindestlohn, HEBEL.mindestlohn!.max)
 })
 test('Räder und Verbindungen gibt es als Reihe und Gleichung', () => {
   const g = new Map(GLEICHUNGEN.map((x) => [x.id, x]))

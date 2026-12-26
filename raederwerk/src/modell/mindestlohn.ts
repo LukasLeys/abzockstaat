@@ -2,13 +2,11 @@
  * Mindestlohn: Lohnverteilung je Branche, Lohnlücke und Ausstrahlung.
  * Lognormale Stundenlöhne, so gestreckt, dass der amtliche Niedriglohnanteil getroffen wird.
  */
-import kal from './kalibrierung.json' with { type: 'json' }
-import { RECHT_2026 } from './recht.ts'
+import { F, kal } from '#land'
 
-const M0 = RECHT_2026.mindestlohn
-const SCHWELLE = (19.39 * 2) / 3 // Niedriglohnschwelle der Verdiensterhebung 2022
-/** Lohnwachstum von der Erhebung bis 2026; trifft die IAB-Angabe, dass 13,90 Euro rund 10 Prozent der Stellen berühren. */
-export const FORTSCHREIBUNG = 1.29
+const M0 = F.mindestlohn.jeStunde(F.mindestlohn.basis)
+const SCHWELLE = F.mindestlohn.schwelle // Niedriglohnschwelle der Verdiensterhebung 2022
+const FORTSCHREIBUNG = F.mindestlohn.fortschreibung // Lohnwachstum von der Erhebung bis 2026
 const N = 200
 /** Stellen nahe am Mindestlohn sind häufig Teilzeit- und Minijobs; so stimmt auch die IAB-Angabe zur Lohnsumme. */
 const stunden = (lohn: number) => (lohn < 1.05 * M0 ? 0.65 : 1)
@@ -39,6 +37,7 @@ export interface Mindestlohnwirkung {
   lohnDerBetroffenen: number // mittlere Lohnänderung der betroffenen Stellen
   lohnDarueber: number // mittlere Lohnänderung der Stellen zwischen dem neuen Mindestlohn und seinem 1,33-Fachen
 }
+/** Wirkung einer Untergrenze von m Euro je Stunde. */
 export function mindestlohnwirkung(m: number, rho: number): Mindestlohnwirkung {
   const n = kal.branchen.length
   const aus = new Float64Array(n)

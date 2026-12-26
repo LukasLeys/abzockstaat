@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Holt die amtlichen Rohdaten (Eurostat, Bundesbank) nach daten/roh/.
+"""Holt die amtlichen Rohdaten (Eurostat, Bundesbank, EZB) nach daten/roh/<land>/.
 
-Nur Standardbibliothek. Aufruf: python3 hole.py
-Quellen: Eurostat (frei nutzbar mit Quellenangabe), Deutsche Bundesbank.
+Nur Standardbibliothek. Aufruf: python3 hole.py [de|at]
+Quellen: Eurostat (frei nutzbar mit Quellenangabe), Deutsche Bundesbank, Europäische Zentralbank.
 """
 import concurrent.futures as cf
+import csv
+import io
 import json
 import pathlib
+import sys
 import urllib.request
 
-LAND = "DE"
+LAND = (sys.argv[1] if len(sys.argv) > 1 else "de").upper()
 JAHR = 2024          # Basisjahr der Gesamtrechnungen
-IO_JAHR = 2022       # letzte Input-Output-Tabelle, die Eurostat für Deutschland führt
-ROH = pathlib.Path(__file__).parent / "roh"
+IO_JAHR = 2022       # letzte Input-Output-Tabelle, die Eurostat für beide Länder führt
+ROH = pathlib.Path(__file__).parent / "roh" / LAND.lower()
 EU = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"
 BB = "https://api.statistiken.bundesbank.de/rest/data/"
 
@@ -47,6 +50,16 @@ BUNDESBANK = {
     "rendite_bund_10j": "BBSIS/M.I.ZST.ZI.EUR.S1311.B.A604.R10XX.R.A.A._Z._Z.A",
     "einlagensatz": "BBIN1/M.D0.ECB.ECBFAC.EUR.ME",
 }
+EZB_AT = {
+    "zins_unternehmen_neu": "MIR/M.AT.B.A2A.A.R.A.2240.EUR.N",
+    "zins_wohnbau_neu": "MIR/M.AT.B.A2C.AM.R.A.2250.EUR.N",
+    "zins_konsum_neu": "MIR/M.AT.B.A2B.A.R.A.2250.EUR.N",
+    "zins_tagesgeld": "MIR/M.AT.B.L21.A.R.A.2250.EUR.N",
+    "zins_termingeld_neu": "MIR/M.AT.B.L22.F.R.A.2250.EUR.N",
+    "rendite_bund_10j": "IRS/M.AT.L.L40.CI.0000.EUR.N.Z",
+    "einlagensatz": "FM/B.U2.EUR.4F.KR.DFR.LEV",
+}
+ZINSREIHEN = EZB_AT if LAND == "AT" else BUNDESBANK
 
 
 def eurostat(eintrag):
@@ -81,11 +94,19 @@ def bundesbank(eintrag):
     return name, {"reihe": reihe, "titel": titel, "monat": monat, "wert": float(wert.replace(",", "."))}
 
 
+def ezb(eintrag):
+    name, reihe = eintrag
+    url = f"https://data-api.ecb.europa.eu/service/data/{reihe}?lastNObservations=1&format=csvdata"
+    kopf, zeile = list(csv.reader(io.StringIO(urllib.request.urlopen(url, timeout=60).read().decode())))[:2]
+    z = dict(zip(kopf, zeile))
+    return name, {"reihe": reihe, "titel": z["TITLE"], "monat": z["TIME_PERIOD"], "wert": float(z["OBS_VALUE"])}
+
+
 def main():
-    ROH.mkdir(exist_ok=True)
+    ROH.mkdir(parents=True, exist_ok=True)
     with cf.ThreadPoolExecutor(8) as pool:
         e = [(n, pool.submit(eurostat, (n, p))) for n, p in EUROSTAT.items()]
-        b = [(n, pool.submit(bundesbank, (n, p))) for n, p in BUNDESBANK.items()]
+        b = [(n, pool.submit(ezb if LAND == "AT" else bundesbank, (n, p))) for n, p in ZINSREIHEN.items()]
         for n, f in e:
             try:
                 print(*f.result())

@@ -1,0 +1,7 @@
+/** Länderpaket Deutschland. Der Rechenkern lädt es über den Paketnamen #land. */
+export { default as kal } from './kalibrierung.json' with { type: 'json' }
+export { abrechnen, RECHT, type Recht } from './recht.ts'
+export { HEBEL, rechtNach, RECHTSHEBEL } from './hebel.ts'
+export { F } from './fest.ts'
+export { PARAMETER, QUELLEN } from './parameter.ts'
+export { BEISPIELE, GLEICHUNGSTEXTE, TEXTE } from './texte.ts'

@@ -1,11 +1,14 @@
 /**
- * Macht aus den Rohdaten die Kalibrierungsdatei src/modell/kalibrierung.json.
- * Aufruf: node daten/kalibriere.ts
+ * Macht aus den Rohdaten die Kalibrierungsdatei src/land/<land>/kalibrierung.json.
+ * Aufruf: node daten/kalibriere.ts [de|at]
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import { abrechnen, RECHT_2026, type Haushalt } from '../src/modell/recht.ts'
+import type { Haushalt } from '../src/land/typen.ts'
+import { LANDDATEN } from './land.ts'
 
-const roh = (n: string) => JSON.parse(readFileSync(new URL(`roh/${n}.json`, import.meta.url), 'utf8'))
+const land = process.argv[2] === 'at' ? 'at' : 'de', LD = LANDDATEN[land]
+const abrechnen = LD.abrechnen
+const roh = (n: string) => JSON.parse(readFileSync(new URL(`roh/${land}/${n}.json`, import.meta.url), 'utf8'))
 const w = (n: string) => roh(n).werte as Record<string, number>
 const summe = (a: number[]) => a.reduce((x, y) => x + y, 0)
 const rund = (x: number, n = 6) => (Number.isFinite(x) ? +x.toPrecision(n) : 0)
@@ -21,7 +24,7 @@ function ras(m: number[][], zeilen: number[], spalten: number[], runden = 400): 
 }
 
 // ---------------------------------------------------------------- Branchen
-export const BRANCHEN: [string, string, string[], string[]][] = [
+const BRANCHEN: [string, string, string[], string[]][] = [
   // Schlüssel, Name, Gütergruppen der Input-Output-Tabelle, Abschnitte der Erwerbstätigenrechnung
   ['agrar', 'Landwirtschaft und Lebensmittel', ['A01', 'A02', 'A03', 'C10-12'], ['A', 'C10-C12']],
   ['oel', 'Öl, Gas, Bergbau, Raffinerien', ['B', 'C19'], ['B', 'C19']],
@@ -77,8 +80,8 @@ const iDienste = BRANCHEN.findIndex((b) => b[0] === 'dienste')
 const inv = summe(gfcf.DOM) + summe(gfcf.IMP)
 const sk = w('sektorkonten')
 const P5G = (s: string) => sk[`PAID|P5G|${s}`] / T
-const antW = P5G('S14_S15') / 916.8
-const antG = P5G('S13') / 916.8
+const antW = P5G('S14_S15') / LD.investitionen
+const antG = P5G('S13') / LD.investitionen
 const wohnbau = { DOM: BRANCHEN.map((_, i) => inv * antW * (i === iBau ? 0.9 : i === iDienste ? 0.1 : 0)), IMP: BRANCHEN.map(() => 0) }
 const restInv = summe(gfcf.DOM) - gfcf.DOM[iBau] + summe(gfcf.IMP)
 const staatInv = {
@@ -106,20 +109,20 @@ function importgehalt(sp: { DOM: number[]; IMP: number[] }): number {
 }
 
 // ---------------------------------------------------------------- Konsumzwecke
-export const ZWECKE: [string, string, string[], number, number][] = [
-  // Schlüssel, Name, COICOP, Anteil der Ausgaben zum Regelsatz, Anteil zum ermäßigten Satz (Rechtsstand 2026)
-  ['nahrung', 'Nahrungsmittel', ['CP01'], 0.12, 0.88],
-  ['genuss', 'Alkohol und Tabak', ['CP02'], 1, 0],
-  ['kleidung', 'Kleidung und Schuhe', ['CP03'], 1, 0],
-  ['wohnen', 'Miete und Wohnen', ['CP041', 'CP042', 'CP043', 'CP044'], 0.05, 0.03],
-  ['energie', 'Strom, Gas, Heizung', ['CP045'], 0.93, 0.07],
-  ['einrichtung', 'Möbel und Haushaltsgeräte', ['CP05'], 0.95, 0],
-  ['gesundheit', 'Gesundheit', ['CP06'], 0.45, 0.05],
-  ['verkehr', 'Auto, Bus, Bahn', ['CP07'], 0.85, 0.09],
-  ['kommunikation', 'Telefon und Internet', ['CP08'], 0.97, 0],
-  ['freizeit', 'Freizeit, Kultur, Bildung', ['CP09', 'CP10'], 0.6, 0.18],
-  ['gast', 'Restaurants und Hotels', ['CP11'], 0.3, 0.68],
-  ['sonstiges', 'Versicherungen und Sonstiges', ['CP12'], 0.32, 0.01],
+const ZWECKE: [string, string, string[]][] = [
+  // Schlüssel, Name, COICOP
+  ['nahrung', 'Nahrungsmittel', ['CP01']],
+  ['genuss', 'Alkohol und Tabak', ['CP02']],
+  ['kleidung', 'Kleidung und Schuhe', ['CP03']],
+  ['wohnen', 'Miete und Wohnen', ['CP041', 'CP042', 'CP043', 'CP044']],
+  ['energie', 'Strom, Gas, Heizung', ['CP045']],
+  ['einrichtung', 'Möbel und Haushaltsgeräte', ['CP05']],
+  ['gesundheit', 'Gesundheit', ['CP06']],
+  ['verkehr', 'Auto, Bus, Bahn', ['CP07']],
+  ['kommunikation', 'Telefon und Internet', ['CP08']],
+  ['freizeit', 'Freizeit, Kultur, Bildung', ['CP09', 'CP10']],
+  ['gast', 'Restaurants und Hotels', ['CP11']],
+  ['sonstiges', 'Versicherungen und Sonstiges', ['CP12']],
 ]
 const NZ = ZWECKE.length
 const co22 = w('konsum_io')
@@ -129,8 +132,8 @@ const zweck22 = ZWECKE.map((z) => summe(z[2].map((c) => co22[c] ?? 0)) / T)
 const zweck24roh = ZWECKE.map((z) => summe(z[2].map((c) => co24[c] ?? 0)) / T)
 zweck24roh[11] += co24.CP13 / T
 // Mehrwertsteueranteil am Endpreis und spezielle Verbrauchsteuern je Zweck (Mrd. Euro 2022)
-const verbrauchst = [0, 17.5, 0, 0, 8.5, 0, 0, 24.5, 0, 0, 0, 9.5] // Tabak, Alkohol; Strom, Gas; Kraftstoffe; Versicherungsteuer
-const mwst = ZWECKE.map((z, k) => zweck22[k] * (z[3] * 0.19 / 1.19 + z[4] * 0.07 / 1.07))
+const verbrauchst = LD.verbrauchsteuern
+const mwst = ZWECKE.map((_, k) => zweck22[k] * summe(LD.mwstAnteile[k].map((a, i) => (a * LD.mwstSaetze[i]) / (1 + LD.mwstSaetze[i]))))
 const basisPreis = zweck22.map((x, k) => Math.max(1, x - mwst[k] - verbrauchst[k]))
 // Vorwissen: welche Branche welchen Zweck beliefert (Handel als eigene Zeile)
 const muster: Record<string, number[]> = {
@@ -156,8 +159,7 @@ const C24 = (sk['PAID|P3|S14_S15'] ?? 0) / T
 const zweck24 = zweck24roh.map((x) => (x / summe(zweck24roh)) * C24)
 
 // ---------------------------------------------------------------- Synthetische Haushalte
-export const GRUPPEN = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10a', '10b', '10c']
-export const TYPEN = ['Alleinstehend, erwerbstätig', 'Alleinerziehend', 'Paar ohne Kind', 'Paar mit Kindern', 'Rentner', 'Grundsicherung']
+const GRUPPEN = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10a', '10b', '10c']
 const GRENZEN = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.99, 0.999, 1]
 const gruppeVon = (rang: number) => GRENZEN.findIndex((g) => rang <= g)
 
@@ -189,14 +191,12 @@ function normal(u: number): number { // Umkehrfunktion der Normalverteilung (Ack
   return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
 }
 // Bevölkerung in Mio. Haushalten (Mikrozensus/EU-SILC; Restgruppen mit drei und mehr Erwachsenen den Paaren zugeschlagen)
-const HH = 41.7
-const ANZAHL = { single: 0.265 * HH, allein: 1.75, paar: (0.162 + 0.042) * HH, familie: (0.073 + 0.075 + 0.026 + 0.021) * HH, rentner1: 0.15 * HH, rentner2: 0.144 * HH }
-const GS = { single: 1.75, allein: 0.5, paar: 0.18, familie: 0.42, rentner: 0.72 } // Bedarfsgemeinschaften nach SGB II und XII
+const ANZAHL = LD.haushalte, GS = LD.hilfsbezieher
 interface Roh { typ: number; gewicht: number; ekv: number; bau: (y: number) => Haushalt; skala: number; koepfe: number }
 const rohliste: Roh[] = []
 const STELLEN = [...Array.from({ length: 22 }, (_, i) => [(i + 0.5) * 0.04, 0.04]), [0.895, 0.03], [0.925, 0.03], [0.955, 0.03], [0.98, 0.02], [0.994, 0.008], [0.9985, 0.0015], [0.9996, 0.0005]] as [number, number][]
 const g0 = summe(STELLEN.map((s) => s[1]))
-const miete = (koepfe: number) => 500 + 155 * (koepfe - 1)
+const miete = LD.miete
 function dazu(t: number, n: number, kuerzel: string, skala: number, koepfe: number, bau: (y: number, u: number) => Haushalt) {
   const { med, sigma } = lognormal(kuerzel)
   for (const [u, g] of STELLEN) rohliste.push({ typ: t, gewicht: (n * g) / g0, ekv: med * Math.exp(sigma * normal(u)), skala, koepfe, bau: (y) => bau(y, u) })
@@ -222,12 +222,12 @@ dazu(4, ANZAHL.rentner2 - GS.rentner * 0.25, 'A2_GE1_GE65', 1.5, 2, rente(2))
 // Grundsicherung: kein oder kleiner Verdienst
 const gs = (t: [1 | 2, number], lohn: number, n: number, skala: number, koepfe: number) => {
   const h: Haushalt = { erwachsene: t[0], kinder: t[1], lohn: [lohn * 12, 0], selbst: 0, rente: 0, kapital: 0, warmmiete_m: miete(t[0] + t[1]) }
-  rohliste.push({ typ: 5, gewicht: n, ekv: abrechnen(h, RECHT_2026).netto / skala, skala, koepfe, bau: () => h })
+  rohliste.push({ typ: 5, gewicht: n, ekv: abrechnen(h).netto / skala, skala, koepfe, bau: () => h })
 }
 gs([1, 0], 0, GS.single * 0.8, 1, 1); gs([1, 0], 450, GS.single * 0.2, 1, 1)
 gs([1, 1], 0, GS.allein * 0.7, 1.4, 2.4); gs([1, 1], 700, GS.allein * 0.3, 1.4, 2.4)
 gs([2, 0], 0, GS.paar, 1.5, 2); gs([2, 2], 0, GS.familie * 0.6, 2.15, 4.2); gs([2, 2], 1200, GS.familie * 0.4, 2.15, 4.2)
-gs([1, 0], 0, GS.rentner, 1, 1)
+if (GS.rentner) gs([1, 0], 0, GS.rentner, 1, 1)
 
 // Rang nach Köpfen, dann Zuordnung zur amtlichen Quantilsfunktion: Die Randverteilung stimmt damit exakt.
 rohliste.sort((a, b) => a.ekv - b.ekv)
@@ -236,12 +236,15 @@ let lauf = 0
 const haushalte = rohliste.map((r) => {
   const rang = (lauf + (r.gewicht * r.koepfe) / 2) / koepfeGesamt
   lauf += r.gewicht * r.koepfe
-  const zielNetto = quantil(rang) * r.skala * 1.07 // Einkommen 2023 auf das Recht 2026 fortgeschrieben (Löhne: siehe FORT)
-  let h = r.bau(zielNetto)
+  const zielNetto = quantil(rang) * r.skala * LD.fortschreibung // Einkommen 2023 auf das Recht 2026 fortgeschrieben
+  // Österreich: Nur gezählte Bezieher bekommen Sozialhilfe; kleine Pensionen betragen mindestens 60 Prozent der Ausgleichszulage
+  const mindest = r.typ === 4 ? LD.mindestrente(r.koepfe) : 0
+  const bau = (y: number): Haushalt => { const h = r.bau(y); return { ...h, ...(LD.nurBezieher && r.typ < 4 ? { ohneHilfe: true } : {}), ...(mindest ? { rente: Math.max(h.rente, mindest) } : {}) } }
+  let h = bau(zielNetto)
   if (r.typ !== 5) {
     let tief = 0, hoch = zielNetto * 3
-    for (let k = 0; k < 50; k++) { const mitte = (tief + hoch) / 2; if (abrechnen(r.bau(mitte), RECHT_2026).netto < zielNetto) tief = mitte; else hoch = mitte }
-    h = r.bau(hoch)
+    for (let k = 0; k < 50; k++) { const mitte = (tief + hoch) / 2; if (abrechnen(bau(mitte)).netto < zielNetto) tief = mitte; else hoch = mitte }
+    h = bau(hoch)
   }
   return { typ: r.typ, gruppe: gruppeVon(rang), rang, gewicht: r.gewicht, koepfe: r.koepfe, h }
 })
@@ -301,20 +304,20 @@ const kal = {
     dividendeErhaelt: { HH: b('RECV', 'D42', 'S14_S15'), UN: b('RECV', 'D42', 'S11'), FI: b('RECV', 'D42', 'S12'), GK: b('RECV', 'D42', 'S13') },
     est: steuer.D51A_C1 / T, unternehmensteuer: { UN: b('PAID', 'D5', 'S11'), FI: b('PAID', 'D5', 'S12') },
     mwst: steuer.D211 / T, energiesteuer: steuer.D214A / T,
-    beitraege: st('S1314', 'D61REC'), geldleistungenSV: st('S1314', 'D62PAY'), geldleistungenGK: b('PAID', 'D62', 'S13') - st('S1314', 'D62PAY'),
+    beitraege: LD.beitraege(st), geldleistungenSV: st('S1314', 'D62PAY'), geldleistungenGK: b('PAID', 'D62', 'S13') - st('S1314', 'D62PAY'),
     renten: st('S13', 'D62PAY_GF1002'), arbeitslosengeld: st('S13', 'D62PAY_GF1005'),
-    b9: { HH: b('PAID', 'B9', 'S14_S15'), UN: b('PAID', 'B9', 'S11'), FI: b('PAID', 'B9', 'S12'), GK: st('S13', 'B9') - st('S1314', 'B9'), SV: st('S1314', 'B9'), AU: b('PAID', 'B9', 'S2') },
+    b9: { HH: b('PAID', 'B9', 'S14_S15'), UN: b('PAID', 'B9', 'S11'), FI: b('PAID', 'B9', 'S12'), GK: st('S13', 'B9') - st('S1314', 'B9'), SV: st('S1314', 'B9'), AU: land === 'at' ? -(b('PAID', 'B9', 'S14_S15') + b('PAID', 'B9', 'S11') + b('PAID', 'B9', 'S12') + st('S13', 'B9')) : b('PAID', 'B9', 'S2') },
     verfuegbar: b('PAID', 'B6G', 'S14_S15') || b('RECV', 'B6G', 'S14_S15'),
     lohnsumme: D1, arbeitgeberbeitraege: b('RECV', 'D12', 'S14_S15'),
   },
   bestaende: {
     einlagenHH: best('S14_S15', 'ASS', 'F2'), einlagenUN: best('S11', 'ASS', 'F2'), sichtAnteil: (best('S14_S15', 'ASS', 'F21') + best('S14_S15', 'ASS', 'F22')) / best('S14_S15', 'ASS', 'F2'),
     versicherungHH: best('S14_S15', 'ASS', 'F6'), aktienHH: best('S14_S15', 'ASS', 'F5'), anleihenHH: best('S14_S15', 'ASS', 'F3'),
-    wohnkredite: 1600, konsumkredite: best('S14_S15', 'LIAB', 'F4') - 1600, unternehmenskredite: best('S122_S123', 'ASS', 'F4') - best('S14_S15', 'LIAB', 'F4') - 250,
+    wohnkredite: LD.wohnkredite, konsumkredite: best('S14_S15', 'LIAB', 'F4') - LD.wohnkredite, unternehmenskredite: LD.unternehmenskredite ?? best('S122_S123', 'ASS', 'F4') - best('S14_S15', 'LIAB', 'F4') - 250,
     staatsschuld: best('S13', 'LIAB', 'F3') + best('S13', 'LIAB', 'F4'), immobilienHH: (sach['S14_S15|N111N'] + sach['S14_S15|N211N']) / T,
   },
   zinsen: { einlagensatz: zins.einlagensatz.monat >= "2026-12" ? 2.75 : zins.einlagensatz.wert, lang: zins.rendite_bund_10j.wert, unternehmen: zins.zins_unternehmen_neu.wert, wohnbau: zins.zins_wohnbau_neu.wert, konsum: zins.zins_konsum_neu.wert, tagesgeld: zins.zins_tagesgeld.wert, termingeld: zins.zins_termingeld_neu.wert },
-  arbeit: { erwerbstaetige: erw['TOTAL|EMP_DC'] / T, arbeitnehmer: erw['TOTAL|SAL_DC'] / T, arbeitslose: 2.79, quote: 6.0 },
+  arbeit: { erwerbstaetige: erw['TOTAL|EMP_DC'] / T, arbeitnehmer: erw['TOTAL|SAL_DC'] / T, arbeitslose: LD.arbeitslose, quote: LD.quote },
   branchen: BRANCHEN.map((br, j) => ({
     id: br[0], name: br[1], produktion: rund(P1[j] / T), bws: rund(bws[j] / T), lohnAnteil: rund(lohnAnteil[j]), importAnteil: rund(importAnteil[j]),
     personen: rund(personen[j] / T), stunden: rund(stdB('EMP_DC', j) / T), stundenlohn: rund(loehne[abschnitt[br[0]]] * (lohnFaktor[br[0]] ?? 1)), niedriglohn: rund(niedrig[abschnitt[br[0]]] * (br[0] === 'agrar' ? 2.6 : br[0] === 'einzelhandel' ? 1.25 : br[0] === 'grosshandel' ? 0.6 : br[0] === 'dienste' ? 0.55 : 1) / 100),
@@ -324,14 +327,14 @@ const kal = {
   nachfrage: Object.fromEntries(Object.entries({ C: konsumSp, G: staatSp, IU: untInv, IW: wohnbau, IG: staatInv, X: exportSp }).map(([k, sp]) => [k, {
     dom: sp.DOM.map((x) => rund(x)), imp: rund(summe(sp.IMP)), importgehalt: rund(importgehalt(sp)),
   }])),
-  zwecke: ZWECKE.map((z, k) => ({ id: z[0], name: z[1], ausgaben: rund(zweck24[k]), regel: z[3], ermaessigt: z[4], verbrauchsteuer: rund(verbrauchst[k] / zweck22[k]), importe: rund(zweckImp[k]), energieImporte: rund(bruecke[1][k] * impAnteilKonsum[1] / (basisPreis[k] * skalaZ)), dom: zweckDom[k].map((x) => rund(x, 4)) })),
+  zwecke: ZWECKE.map((z, k) => ({ id: z[0], name: z[1], ausgaben: rund(zweck24[k]), regel: LD.mwstAnteile[k][0], ermaessigt: LD.mwstAnteile[k][1], grundnahrung: LD.mwstAnteile[k][2] ?? 0, verbrauchsteuer: rund(verbrauchst[k] / zweck22[k]), importe: rund(zweckImp[k]), energieImporte: rund(bruecke[1][k] * impAnteilKonsum[1] / (basisPreis[k] * skalaZ)), dom: zweckDom[k].map((x) => rund(x, 4)) })),
   gruppen: GRUPPEN.map((g, i) => ({ id: g, anteil: GRENZEN[i] - (i ? GRENZEN[i - 1] : 0), konsumquote: rund(konsumquote[i]), vermoegen: rund(vermoegenRel[i]), korb: korb[i].map((x) => rund(x, 4)) })),
-  haushalte: haushalte.map((x) => [x.typ, x.gruppe, rund(x.gewicht, 5), x.h.erwachsene, x.h.kinder, ...[x.h.lohn[0], x.h.lohn[1], x.h.selbst, x.h.rente, x.h.kapital].map(Math.round), x.h.warmmiete_m]),
+  haushalte: haushalte.map((x) => [x.typ, x.gruppe, rund(x.gewicht, 5), x.h.erwachsene, x.h.kinder, ...[x.h.lohn[0], x.h.lohn[1], x.h.selbst, x.h.rente, x.h.kapital].map(Math.round), x.h.warmmiete_m, ...(x.h.ohneHilfe ? [1] : [])]),
 }
-writeFileSync(new URL('../src/modell/kalibrierung.json', import.meta.url), JSON.stringify(kal))
+writeFileSync(new URL(`../src/land/${land}/kalibrierung.json`, import.meta.url), JSON.stringify(kal))
 
 // ---------------------------------------------------------------- Kontrollausgabe
-const hoch = (f: (a: ReturnType<typeof abrechnen>, h: Haushalt) => number) => summe(haushalte.map((x) => x.gewicht * f(abrechnen(x.h, RECHT_2026), x.h))) / 1000
+const hoch = (f: (a: ReturnType<typeof abrechnen>, h: Haushalt) => number) => summe(haushalte.map((x) => x.gewicht * f(abrechnen(x.h), x.h))) / 1000
 console.log('Haushalte', haushalte.length, 'Mio.', rund(summe(haushalte.map((h) => h.gewicht)), 4))
 console.log('Lohn', hoch((_, h) => h.lohn[0] + h.lohn[1]).toFixed(0), 'selbst', hoch((_, h) => h.selbst).toFixed(0), 'Rente', hoch((_, h) => h.rente).toFixed(0), 'Kapital', hoch((_, h) => h.kapital).toFixed(0))
 console.log('ESt', hoch((a) => a.einkommensteuer).toFixed(0), 'KapSt', hoch((a) => a.kapitalsteuer).toFixed(0), 'SV AN', hoch((a) => a.beitragAN).toFixed(0), 'AG', hoch((a) => a.beitragAG).toFixed(0), 'GS', hoch((a) => a.grundsicherung).toFixed(0), 'WG/KiZ', hoch((a) => a.wohngeldKiz).toFixed(0), 'KG', hoch((a) => a.kindergeld).toFixed(0), 'Netto', hoch((a) => a.netto).toFixed(0))

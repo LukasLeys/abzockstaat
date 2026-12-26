@@ -1,11 +1,12 @@
 /**
- * Passt die nicht beobachtbaren Parameter (Status „kalibriert“) an die Referenzschocks des
- * Bundesbank-Modells BbkM-DE an. Aufruf: node daten/anpassen.ts [Sekunden]
- * Das Ergebnis wird ausgegeben und von Hand in src/modell/parameter.ts übernommen.
+ * Passt die nicht beobachtbaren Parameter (Status „kalibriert“) an die Referenzschocks der
+ * jeweiligen Notenbank an. Aufruf: node [--conditions=at] daten/anpassen.ts [Sekunden]
+ * Das Ergebnis wird ausgegeben und von Hand in src/land/<land>/parameter.ts übernommen.
  */
 import { rechne, VOR } from '../src/modell/modell.ts'
-import { PARAMETER, type ParamName, type Werte } from '../src/modell/parameter.ts'
-import { REFERENZ } from '../pruefung/referenz_bundesbank.ts'
+import { PARAMETER } from '#land'
+import type { ParamName, Werte } from '../src/modell/parameter.ts'
+import { REFERENZ } from '#pruefung'
 
 const namen = (Object.keys(PARAMETER) as ParamName[]).filter((k) => PARAMETER[k].status === 'kalibriert')
 const start = Object.fromEntries(namen.map((k) => [k, PARAMETER[k].wert])) as Partial<Werte>

@@ -1,29 +1,25 @@
-/** Baut beide Fassungen als je eine eigenständige HTML-Datei nach dist/. Aufruf: node bauen.ts */
+/** Baut beide Fassungen als je eine eigenständige HTML-Datei nach dist/, jede mit beiden Ländern. Aufruf: node bauen.ts */
 import { build } from 'esbuild'
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { gegenproben } from './pruefung/empirie.ts'
-import { REFERENZ } from './pruefung/referenz_bundesbank.ts'
-import { rechne, VOR } from './src/modell/modell.ts'
 
+const LAENDER = ['at', 'de'] as const
+const pfad = (p: string) => new URL(p, import.meta.url).pathname
 const lies = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
-const buendel = async (eingang: string, define: Record<string, string>) =>
-  (await build({ entryPoints: [new URL(eingang, import.meta.url).pathname], bundle: true, minify: true, format: 'iife', target: 'es2022', write: false, define, charset: 'utf8' })).outputFiles[0].text
-
-// Prüfergebnisse werden beim Bauen frisch gerechnet, damit die Seite nie veraltete Angaben zeigt
-const jahr = (r: Float64Array, a: number) => { let s = 0; for (let q = 0; q < 4; q++) s += r[VOR + 4 * (a - 1) + q]; return (100 * s) / 4 }
-const NAMEN: Record<string, string> = { y: 'BIP', pC: 'Verbraucherpreise', iu: 'Unternehmensinvestitionen', iw: 'Wohnungsbau' }
-const bericht = {
-  bundesbank: REFERENZ.map((r) => { const z = rechne(r.szenario); return { name: r.name, zeilen: r.ziele.map(([id, art, soll]) => {
-    const w = [1, 2, 3, 4, 5].map((a) => jahr(z.v[id], a))
-    return { groesse: `${NAMEN[id]}, ${art === 'min' ? 'Tiefpunkt' : `Jahr ${art}`}`, soll, ist: +(art === 'min' ? Math.min(...w) : w[art - 1]).toFixed(2) } }) } }),
-  empirie: gegenproben(),
-}
+const buendel = async (eingang: string, land: string, define: Record<string, string>) =>
+  (await build({ entryPoints: [pfad(eingang)], bundle: true, minify: true, format: 'iife', target: 'es2022', write: false, define, charset: 'utf8', conditions: [land] })).outputFiles[0].text
 const schrift = readFileSync(new URL('../website/schrift/archivo-latin.woff2', import.meta.url)).toString('base64')
-const arbeiter = await buendel('src/oberflaeche/arbeiter.ts', {})
+// Prüfergebnisse werden beim Bauen frisch gerechnet, damit die Seite nie veraltete Angaben zeigt
+const teile = await Promise.all(LAENDER.map(async (land) => ({
+  land, arbeiter: await buendel('src/oberflaeche/arbeiter.ts', land, {}),
+  bericht: execFileSync(process.execPath, [`--conditions=${land}`, pfad('pruefung/bericht.ts')], { encoding: 'utf8' }),
+})))
 const stil = lies('src/oberflaeche/stil.css').replace('SCHRIFT', `data:font/woff2;base64,${schrift}`)
 
 for (const privat of [false, true]) {
-  const js = await buendel('src/oberflaeche/seite.ts', { PRIVAT: String(privat), ARBEITER: JSON.stringify(arbeiter), BERICHT: JSON.stringify(bericht) })
+  const seiten = await Promise.all(teile.map(async (t) => `${t.land}(){${await buendel('src/oberflaeche/seite.ts', t.land, { PRIVAT: String(privat), ARBEITER: JSON.stringify(t.arbeiter), BERICHT: t.bericht })}}`))
+  // Land aus dem Link, sonst das zuletzt gewählte, sonst Österreich. Links ohne Landeskennung stammen aus der Zeit, als es nur Deutschland gab.
+  const js = `{const L={${seiten.join(',')}};let l=(location.hash.match(/^#(at|de)/)||[])[1]||(location.hash.startsWith('#s-')?'de':'');if(!l)try{l=JSON.parse(localStorage.getItem('raederwerk-land'))}catch{}(L[l]||L.at)()}`
   const html = lies('src/oberflaeche/seite.html')
     .replaceAll('TITEL', privat ? 'Räderwerk, private Fassung' : 'Räderwerk')
     .replace('/*STIL*/', () => stil).replace('/*SKRIPT*/', () => js.replaceAll('</script', '<\\/script'))

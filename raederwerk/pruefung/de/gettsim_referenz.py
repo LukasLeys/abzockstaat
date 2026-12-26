@@ -1,4 +1,4 @@
-"""Erzeugt pruefung/referenz_gettsim.json: 220 Musterhaushalte, gerechnet mit GETTSIM.
+"""Erzeugt pruefung/de/referenz_gettsim.json: 220 Musterhaushalte, gerechnet mit GETTSIM.
 
 GETTSIM (AGPL-3.0) ist nur Prüfmaßstab und kein Bestandteil des Modells. Nur nötig, wenn sich
 das Recht ändert:  pip install "gettsim==1.4.0" && python pruefung/gettsim_referenz.py

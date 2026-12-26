@@ -2,14 +2,27 @@
   "name": "raederwerk",
   "private": true,
   "type": "module",
+  "imports": {
+    "#land": {
+      "at": "./src/land/at/index.ts",
+      "default": "./src/land/de/index.ts"
+    },
+    "#pruefung": {
+      "at": "./pruefung/at/index.ts",
+      "default": "./pruefung/de/index.ts"
+    }
+  },
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
-    "daten": "python3 daten/hole.py && node daten/kalibriere.ts",
-    "anpassen": "node daten/anpassen.ts",
-    "pruefen": "node --test \"pruefung/*.test.ts\"",
-    "typen": "tsc",
+    "daten": "python3 daten/hole.py de && python3 daten/hole.py at && node daten/kalibriere.ts de && node daten/kalibriere.ts at",
+    "anpassen:de": "node daten/anpassen.ts",
+    "anpassen:at": "node --conditions=at daten/anpassen.ts",
+    "pruefen": "npm run pruefen:de && npm run pruefen:at",
+    "pruefen:de": "node --test \"pruefung/{gemeinsam,de}/*.test.ts\"",
+    "pruefen:at": "node --conditions=at --test \"pruefung/{gemeinsam,at}/*.test.ts\"",
+    "typen": "tsc && tsc --customConditions at",
     "bauen": "node bauen.ts"
   },
   "devDependencies": {

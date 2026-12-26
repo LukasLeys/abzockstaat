@@ -1,0 +1,44 @@
+{
+ "zins_unternehmen_neu": {
+  "reihe": "MIR/M.AT.B.A2A.A.R.A.2240.EUR.N",
+  "titel": "Bank interest rates on loans to corporations (new business)",
+  "monat": "2026-10",
+  "wert": 4.04
+ },
+ "zins_wohnbau_neu": {
+  "reihe": "MIR/M.AT.B.A2C.AM.R.A.2250.EUR.N",
+  "titel": "Cost of borrowing for households for house purchase",
+  "monat": "2026-10",
+  "wert": 3.7
+ },
+ "zins_konsum_neu": {
+  "reihe": "MIR/M.AT.B.A2B.A.R.A.2250.EUR.N",
+  "titel": "Bank interest rates on loans to households for consumption (new business)",
+  "monat": "2026-10",
+  "wert": 9.06
+ },
+ "zins_tagesgeld": {
+  "reihe": "MIR/M.AT.B.L21.A.R.A.2250.EUR.N",
+  "titel": "Bank interest rates on overnight deposits from households",
+  "monat": "2026-10",
+  "wert": 0.5
+ },
+ "zins_termingeld_neu": {
+  "reihe": "MIR/M.AT.B.L22.F.R.A.2250.EUR.N",
+  "titel": "Bank interest rates on deposits from households with agreed maturity of up to one year (new business)",
+  "monat": "2026-10",
+  "wert": 2.52
+ },
+ "rendite_bund_10j": {
+  "reihe": "IRS/M.AT.L.L40.CI.0000.EUR.N.Z",
+  "titel": "Long-term interest rate for convergence purposes - Euro",
+  "monat": "2026-11",
+  "wert": 3.5525
+ },
+ "einlagensatz": {
+  "reihe": "FM/B.U2.EUR.4F.KR.DFR.LEV",
+  "titel": "Deposit facility - date of changes (raw data) - Level",
+  "monat": "2026-12-23",
+  "wert": 2.75
+ }
+}

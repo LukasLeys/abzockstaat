@@ -8,11 +8,11 @@
  *
  * Jede Gleichung ist ein Eintrag der Liste GLEICHUNGEN. Aus ihr entstehen Rechnung, Räderwerk und Karten.
  */
-import kal from './kalibrierung.json' with { type: 'json' }
+import { F, GLEICHUNGSTEXTE, kal, TEXTE } from '#land'
+import type { SteuerArt } from '../land/typen.ts'
 import { BASIS_TABELLEN, EINS, lies, MASSE, NG, NT, tabellieren, type Tabellen } from './haushalte.ts'
 import { GRUPPENGEWICHT, mindestlohnwirkung, type Mindestlohnwirkung } from './mindestlohn.ts'
 import { type ParamName, type Werte, zentralwerte } from './parameter.ts'
-import { RECHT_2026 } from './recht.ts'
 import { abweichung, LEER, rechtNach, RECHTSHEBEL, type HebelName, type Szenario } from './szenario.ts'
 
 export const QUARTALE = 40
@@ -31,8 +31,8 @@ const D = kal.konten, B = kal.bestaende
 const LOHN0 = D.lohnErhaelt.HH - D.arbeitgeberbeitraege // Bruttolöhne und -gehälter
 const T0 = BASIS_TABELLEN
 const tab0 = (p: 'steuer' | 'beitragAN' | 'beitragAG' | 'grundsicherung' | 'kindergeld') => summe(T0.gruppe[p].map((z) => z[EINS]))
-const AG0 = 0.45 * D.beitraege, AN0 = 0.55 * D.beitraege // Aufteilung der Sozialbeiträge (Betriebe, Versicherte)
-const GRUNDSICHERUNG0 = 62 // Bürgergeld, Grundsicherung im Alter, Wohngeld, Kinderzuschlag; Haushaltsansätze 2024, gerundet
+const AG0 = F.agAnteil * D.beitraege, AN0 = F.anAnteil * D.beitraege // Aufteilung der Sozialbeiträge (Betriebe, Versicherte)
+const GRUNDSICHERUNG0 = F.grundsicherung
 /** Faktoren von der Haushaltsschicht auf die Volkswirtschaftlichen Gesamtrechnungen; öffentlich ausgewiesen. */
 export const SKALA = {
   lohn: LOHN0 / summe(MASSE.gruppe.lohn),
@@ -132,19 +132,22 @@ const G = (id: string, name: string, block: string, einheit: Gleichung['einheit'
 const V = (n: number, ...a: Parameters<typeof G> extends [...infer K, any] ? [...K, Vektorgleichung['rechne']] : never): Vektorgleichung =>
   ({ ...(G as any)(...a), n }) as Vektorgleichung
 
+/** Woran sich die Gegenfinanzierung ausrichtet: Schuldenquote oder Schuldenstand, in Mrd. Euro. */
+const schuldenmass = (z: Lauf, t: number) => (F.schuldenregel === 'quote' ? z.v.schuldenquote[t] * Y0 : z.v.schulden[t])
 const tarifZeile = (z: Lauf, t: number, posten: 'steuer' | 'beitragAN' | 'beitragAG' | 'grundsicherung', g: number, w: number, art: 'gruppe' | 'typ' = 'gruppe') => {
   const T = t >= VOR ? z.T[art] : T0[art]
-  if (z.s.tarifAufRaedern && posten === 'steuer') { const p = 1 + z.v.pC[t - 1]; return p * lies(T.steuer[g], w / p) }
+  const index = z.s.tarifAufRaedern ? 1 : F.tarifindex // Teil der Inflation, um den der Tarif steigt
+  if (index && posten === 'steuer') { const p = 1 + index * z.v.pC[t - 1]; return p * lies(T.steuer[g], w / p) }
   return lies(T[posten][g], w)
 }
 /** Lohnfaktor einer Gruppe: Stundenlohn einschließlich Mindestlohnwirkung mal Stunden je Kopf. */
 const lohnfaktor = (z: Lauf, t: number, g: number) => (1 + z.v.w[t]) * (1 + z.vek.mlGruppe[g][t]) * (1 + z.v.stunden[t])
 
-export const GLEICHUNGEN: (Gleichung | Vektorgleichung)[] = [
+const ALLE: (Gleichung | Vektorgleichung)[] = [
   // ------------------------------------------------------------ Zinsen
   G('leitzins', 'Leitzins', 'Zinsen', 'punkte', 'i = Hebel + 0,28 · (1,5 · Inflation + 0,5 · Lücke), falls Zinsregel an',
     'Der Einlagensatz der EZB. Er ist ein Hebel. Mit eingeschalteter Zinsregel reagiert die EZB auf Deutschland mit dessen Gewicht im Euroraum, rund 28 Prozent.', ['pC', 'luecke'], [],
-    ({ v, s }, t) => abweichung(s, 'leitzins', t - VOR) / 100 + (s.zinsregel ? 0.7 * (v.leitzins[t - 1] - abweichung(s, 'leitzins', t - 1 - VOR) / 100) + 0.3 * 0.28 * (1.5 * vorjahr(v.pC, t - 1) + 0.5 * v.luecke[t - 1]) : 0)),
+    ({ v, s }, t) => abweichung(s, 'leitzins', t - VOR) / 100 + (s.zinsregel ? 0.7 * (v.leitzins[t - 1] - abweichung(s, 'leitzins', t - 1 - VOR) / 100) + 0.3 * F.euroGewicht * (1.5 * vorjahr(v.pC, t - 1) + 0.5 * v.luecke[t - 1]) : 0)),
   G('langzins', 'Zehnjahreszins', 'Zinsen', 'punkte', 'l = Mittel des angekündigten Leitzinses über 40 Quartale + Laufzeitaufschlag',
     'Anleger rechnen mit dem angekündigten Leitzinspfad. Ein kurzer Zinsschritt bewegt den langen Zins deshalb kaum, ein dauerhafter voll.', ['leitzins'], [],
     (z, t) => (z.s.fest?.lang || t < VOR ? 0 : erwarteterLeitzins(z, t, 40) + 0.3 * (z.v.leitzins[t] - h(z, 'leitzins', t) / 100)) + h(z, 'laufzeit', t) / 100),
@@ -163,7 +166,7 @@ export const GLEICHUNGEN: (Gleichung | Vektorgleichung)[] = [
   G('bUN', 'Durchschnittszins laufender Unternehmenskredite', 'Zinsen', 'punkte', 'b = b₋₁ + 0,08 · (zUN − b₋₁)', 'Alte Verträge laufen aus und werden zum neuen Zins ersetzt.', ['zUN'], [],
     ({ v }, t) => v.bUN[t - 1] + 0.08 * (v.zUN[t] - v.bUN[t - 1])),
   G('bWohn', 'Durchschnittszins laufender Baukredite', 'Zinsen', 'punkte', 'b = b₋₁ + 0,03 · (zWohn − b₋₁)', 'Lange Zinsbindungen schützen Hausbesitzer über Jahre.', ['zWohn'], [],
-    ({ v }, t) => v.bWohn[t - 1] + 0.03 * (v.zWohn[t] - v.bWohn[t - 1])),
+    ({ v }, t) => v.bWohn[t - 1] + F.bindungWohn * (v.zWohn[t] - v.bWohn[t - 1])),
   G('bStaat', 'Durchschnittszins der Staatsschuld', 'Zinsen', 'punkte', 'b = b₋₁ + 0,035 · (l − b₋₁)', 'Der Bund ersetzt jedes Quartal einen kleinen Teil seiner Anleihen.', ['langzins'], [],
     ({ v }, t) => v.bStaat[t - 1] + 0.035 * (v.langzins[t] - v.bStaat[t - 1])),
   G('erwartung', 'Erwartete Inflation', 'Preise', 'punkte', 'πᵉ = (1 − Anker) · Inflation der letzten vier Quartale', 'Haushalte und Betriebe glauben teils an das Inflationsziel, teils an die jüngste Erfahrung.', ['pC'], ['anker'],
@@ -181,19 +184,21 @@ export const GLEICHUNGEN: (Gleichung | Vektorgleichung)[] = [
     (z, t, b) => (z.ml && t >= VOR ? z.ml.lohnsumme[b] : 0) * Math.min(1, (t - VOR + 1) / 2)),
   G('mlStellen', 'Stellen durch Mindestlohn', 'Arbeit', 'prozent', 'Δ Stellen = Elastizität regulär · 0,84 + Elastizität Minijobs · 0,16, mal Lohnplus der Betroffenen',
     'Die Forschung findet kaum Verluste regulärer Stellen, aber einige weniger Minijobs.', [], ['mlRegulaer', 'mlMinijob'],
-    (z, t) => (z.ml && t >= VOR ? z.ml.betroffen * z.ml.lohnDerBetroffenen * (0.55 * z.p.mlRegulaer + 0.45 * z.p.mlMinijob) : 0) * Math.min(1, (t - VOR + 1) / 4)),
+    (z, t) => (z.ml && t >= VOR ? z.ml.betroffen * z.ml.lohnDerBetroffenen * ((1 - F.mindestlohn.minijobAnteil) * z.p.mlRegulaer + F.mindestlohn.minijobAnteil * z.p.mlMinijob) : 0) * Math.min(1, (t - VOR + 1) / 4)),
 
   // ------------------------------------------------------------ Löhne und Arbeit
   G('agKosten', 'Arbeitgeberbeiträge', 'Löhne', 'prozent', 'Δ Beiträge der Betriebe / Arbeitskosten', 'Höhere Beitragssätze verteuern Arbeit, ohne dass der Bruttolohn steigt.', ['w'], [],
     (z, t) => { let s = 0, b = 0; for (let g = 0; g < NG; g++) { const w = lohnfaktor(z, t, g); s += tarifZeile(z, t, 'beitragAG', g, w) / w; b += T0.gruppe.beitragAG[g][EINS] } return (SKALA.beitragAG * (s - b) + 0.5 * z.v.svZusatz[t]) / (LOHN0 + AG0) }),
+  G('lohnabgabe', 'Lohnabgaben der Betriebe', 'Löhne', 'prozent', 'Δ Satz / Arbeitskosten', 'FLAF-Beitrag und Kommunalsteuer: Abgaben auf die Lohnsumme, die nicht in die Sozialversicherung fließen.', [], [],
+    (z, t) => (F.lohnabgaben / (LOHN0 + AG0)) * (abgabenJe(z, t) - 1)),
   G('w', 'Bruttolohn je Stunde', 'Löhne', 'prozent', 'Δw = Tempo · (w* − w₋₁) + Phillips · Anspannung / 4;  w* = Anteil · Preise + Produktivität − getragene Abgaben der Betriebe',
     'Löhne steigen, wenn Arbeitskräfte knapp sind, und holen Preissteigerungen mit Verzögerung auf. Einen Teil der Betriebsabgaben tragen am Ende die Beschäftigten.', ['anspannung', 'pC', 'agKosten', 'steuerUN'], ['phillips', 'lohnPreis', 'tempoLohn', 'lohnAG', 'lohnGewerbe'],
-    (z, t) => { const { v, p } = z; const ziel = p.lohnPreis * v.pC[t - 1] + h(z, 'produktivitaet', t) / 100 - p.lohnAG * v.agKosten[t] - (p.lohnGewerbe * h(z, 'gewerbe', t) * 0.035 / 100) / 0.7
-      return v.w[t - 1] + p.tempoLohn * (ziel - v.w[t - 1]) + (p.phillips * v.anspannung[t - 1]) / 100 / 4 }),
+    (z, t) => { const { v, p } = z; const ziel = p.lohnPreis * v.pC[t - 1] + h(z, 'produktivitaet', t) / 100 - p.lohnAG * (v.agKosten[t] + v.lohnabgabe[t]) - (p.lohnGewerbe * h(z, F.gewinnsteuerLohn.hebel, t) * F.gewinnsteuerLohn.je / 100) / F.gewinnsteuerLohn.netto
+      return v.w[t - 1] + p.tempoLohn * (ziel - v.w[t - 1]) + (p.phillips * v.anspannung[t - 1]) / 100 / 4 + (h(z, 'kvlohn', t) - h(z, 'kvlohn', t - 1)) / 100 }),
   G('anspannung', 'Anspannung am Arbeitsmarkt', 'Arbeit', 'punkte', 'offene Stellen je Arbeitslosen: θ = −Reaktion · Δu / u₀', 'Weniger Arbeitslose und mehr offene Stellen stärken die Verhandlungsmacht der Beschäftigten.', ['u'], ['anspannungU'],
     ({ v, p }, t) => (-p.anspannungU * v.u[t]) / (kal.arbeit.quote / 100)),
   G('lohnkosten', 'Reale Arbeitskosten', 'Löhne', 'prozent', 'Lohn + Arbeitgeberbeiträge − Verkaufspreise', 'Was eine Arbeitsstunde den Betrieb im Verhältnis zu seinen Preisen kostet.', ['w', 'agKosten', 'pY'], [],
-    ({ v }, t) => v.w[t] + v.agKosten[t] - v.pY[t]),
+    ({ v }, t) => v.w[t] + v.agKosten[t] + v.lohnabgabe[t] - v.pY[t]),
   V(3, 'l', 'Arbeitsnachfrage nach Qualifikation', 'Arbeit', 'prozent', 'l = l₋₁ + Tempo · (Beschäftigte je Prozent · (Produktion − Produktivität) − Stellenabbau durch Lohnkosten − l₋₁)',
     'Betriebe brauchen Arbeit für ihre Produktion. Wird Arbeit teurer, ersetzen sie einfache Tätigkeiten am ehesten.', ['y', 'lk'], ['koepfe', 'tempoArbeit'],
     (z, t, q) => z.vek.l[q][t - 1] + z.p.tempoArbeit * (z.p.koepfe * (z.v.y[t] - h(z, 'produktivitaet', t) / 100) - z.vek.lk[q][t] - z.vek.l[q][t - 1])),
@@ -225,7 +230,7 @@ export const GLEICHUNGEN: (Gleichung | Vektorgleichung)[] = [
     'Jede Branche kalkuliert mit den Preisen ihrer Zulieferer, mit Importen und Löhnen. So wandert eine Kostenänderung durch die Lieferketten.', ['w', 'agKosten', 'mlBranche', 'pM', 'pEnergie', 'luecke', 'steuerUN'], ['ueberwaelzung', 'tempoPreis', 'auslastung', 'mlPreis'],
     (z, t, j) => { const { v, vek, p } = z, b = kal.branchen[j]
       let vor = 0; for (let i = 0; i < NB; i++) vor += kal.aDom[i][j] * vek.pB[i][t]
-      const en = kal.energieImport[j], lohn = v.w[t] + v.agKosten[t] - h(z, 'produktivitaet', t) / 100
+      const en = kal.energieImport[j], lohn = v.w[t] + v.agKosten[t] + v.lohnabgabe[t] - h(z, 'produktivitaet', t) / 100
       let domVor = 0; for (let i = 0; i < NB; i++) domVor += kal.aDom[i][j]
       const marge = Math.max(0, 1 - domVor - b.importAnteil - b.lohnAnteil)
       const ziel = vor + (b.importAnteil - en) * v.pM[t] + en * v.pEnergie[t] + b.lohnAnteil * (p.ueberwaelzung * lohn + p.mlPreis * vek.mlBranche[j][t]) +
@@ -236,7 +241,8 @@ export const GLEICHUNGEN: (Gleichung | Vektorgleichung)[] = [
     (z, t, k) => { const { v, vek } = z, c = kal.zwecke[k]
       let s = (c.importe - c.energieImporte) * v.pM[t] + c.energieImporte * v.pEnergie[t]
       for (let i = 0; i < NB; i++) if (c.dom[i]) s += c.dom[i] * vek.pB[i][t]
-      const netto = 1 - c.verbrauchsteuer - (c.regel * 0.19) / 1.19 - (c.ermaessigt * 0.07) / 1.07
+      let netto = 1 - c.verbrauchsteuer
+      for (const m of F.mwst) netto -= (c[m.feld] * m.satz) / (1 + m.satz)
       return netto * s + vek.steuerpreis[k][t] }),
   V(NZ, 'steuerpreis', 'Steuern im Verbraucherpreis', 'Staat', 'prozent', 'Überwälzung · Δ Steuer / Preis', 'Händler geben Steueränderungen bei Autos und Möbeln fast ganz weiter, bei Lebensmitteln zu rund drei Vierteln.', ['mwstZusatz'], ['mwstGebrauch', 'mwstVerbrauch'],
     (z, t, k) => { const c = kal.zwecke[k], gebrauch = ['kleidung', 'einrichtung', 'verkehr', 'kommunikation'].includes(c.id)
@@ -255,7 +261,7 @@ export const GLEICHUNGEN: (Gleichung | Vektorgleichung)[] = [
 
   // ------------------------------------------------------------ Einkommen der Haushalte
   G('rentenanpassung', 'Rentenanpassung', 'Haushalte', 'prozent', 'Rente = Rente₋₁ + 0,3 · (Lohn vor fünf Quartalen − Rente₋₁)', 'Renten folgen den Löhnen mit rund einem Jahr Verzögerung.', ['w'], [],
-    ({ v }, t) => v.rentenanpassung[t - 1] + 0.3 * (v.w[t - 5] - v.rentenanpassung[t - 1])),
+    ({ v }, t) => v.rentenanpassung[t - 1] + 0.3 * ((F.rentenNach === 'lohn' ? v.w : v.pC)[t - 5] - v.rentenanpassung[t - 1])),
   G('gewinn', 'Unternehmensgewinne', 'Unternehmen', 'prozent', 'Wertschöpfung − Arbeitskosten − Unternehmensteuern − Zinsen', 'Was nach Löhnen, Zinsen und Steuern übrig bleibt.', ['y', 'pY', 'w', 'steuerUN', 'bUN'], [],
     (z, t) => { const f = flussGewinn(z, t); return f / GEWINN0 }),
   G('dividende', 'Ausschüttungen', 'Unternehmen', 'prozent', 'd = d₋₁ + Tempo · (Gewinn − d₋₁)', 'Unternehmen glätten ihre Ausschüttungen.', ['gewinn'], ['ausschuettung'],
@@ -291,7 +297,7 @@ export const GLEICHUNGEN: (Gleichung | Vektorgleichung)[] = [
 
   // ------------------------------------------------------------ Investitionen und Kredit
   G('steuerUN', 'Unternehmensteuersatz', 'Staat', 'punkte', 'Körperschaftsteuer · (1 + Soli) + Gewerbesteuer', 'Gesamtbelastung einbehaltener Gewinne, zurzeit rund 30 Prozent.', [], [],
-    (z, t) => { const ks = 15 + h(z, 'koerperschaft', t), so = 5.5 + (t >= VOR ? h(z, 'soli', t) : 0), gw = 410 + h(z, 'gewerbe', t); return (ks * (1 + so / 100) + 0.035 * gw - (15 * 1.055 + 0.035 * 410)) / 100 }),
+    (z, t) => F.gewinnsteuer((n) => h(z, n, t))),
   G('nutzungskosten', 'Kapitalnutzungskosten', 'Unternehmen', 'prozent', '(Kreditanteil · (zUN − πᵉ) + 0,2 · l) / 10 % + Steuergewicht · Steuersatz', 'Was es kostet, eine Maschine ein Jahr lang zu nutzen: Zins, Verschleiß, Steuern.', ['zUN', 'langzins', 'erwartung', 'steuerUN'], ['kreditanteil', 'steuerkosten'],
     ({ v, p }, t) => (p.kreditanteil * (v.zUN[t] - v.erwartung[t])) / 0.1 + p.steuerkosten * v.steuerUN[t]),
   G('k', 'Kapitalstock der Unternehmen', 'Unternehmen', 'prozent', 'k = k₋₁ + 2,2 % · (Investitionen − k₋₁)', 'Maschinen, Gebäude und Software.', ['iu'], [],
@@ -336,13 +342,13 @@ export const GLEICHUNGEN: (Gleichung | Vektorgleichung)[] = [
   G('schuldenquote', 'Schuldenquote', 'Staat', 'punkte', '(Schulden) / nominales BIP', 'Staatsschulden im Verhältnis zur Wirtschaftsleistung.', ['schulden', 'y', 'pY'], [],
     ({ v }, t) => (B.staatsschuld + v.schulden[t]) / (Y0 * (1 + v.y[t]) * (1 + v.pY[t])) - B.staatsschuld / Y0),
   G('bedarf', 'Finanzierungsbedarf', 'Staat', 'mrd', 'f = f₋₁ + 0,25 · Defizit₋₁ + Rückführung der Schuldenquote', 'Greift nur, wenn eine Gegenfinanzierung gewählt ist. Die Schuldenquote kehrt dann in rund fünf Jahren zum Basispfad zurück.', ['saldo', 'schuldenquote'], [],
-    ({ v, s }, t) => (s.finanzierung === 'schulden' || t < VOR ? 0 : 0.98 * v.bedarf[t - 1] + 0.35 * (v.schuldenquote[t - 1] - v.schuldenquote[t - 2]) * Y0 * 4 * 0.5 + 0.08 * v.schuldenquote[t - 1] * Y0)),
+    (z, t) => { const { v, s } = z; return (s.finanzierung === 'schulden' || t < VOR ? 0 : 0.98 * v.bedarf[t - 1] + 0.7 * (schuldenmass(z, t - 1) - schuldenmass(z, t - 2)) + 0.08 * schuldenmass(z, t - 1)) }),
   G('estZusatz', 'Einkommensteuer zur Finanzierung', 'Staat', 'mrd', 'Bedarf, falls über Einkommensteuer finanziert', 'Aufschlag im Verhältnis zur bisherigen Steuer.', ['bedarf'], [], ({ v, s }, t) => (s.finanzierung === 'est' ? v.bedarf[t] : 0)),
-  G('mwstZusatz', 'Mehrwertsteuer zur Finanzierung', 'Staat', 'punkte', 'Bedarf / Aufkommen je Punkt', 'Aufschlag auf den Regelsatz.', ['bedarf'], [], ({ v, s }, t) => (s.finanzierung === 'mwst' ? v.bedarf[t] / 1330 : 0)),
+  G('mwstZusatz', 'Mehrwertsteuer zur Finanzierung', 'Staat', 'punkte', 'Bedarf / Aufkommen je Punkt', 'Aufschlag auf den Regelsatz.', ['bedarf'], [], ({ v, s }, t) => (s.finanzierung === 'mwst' ? v.bedarf[t] / F.mwstBasis : 0)),
   G('kuerzung', 'Ausgabenkürzung zur Finanzierung', 'Staat', 'mrd', 'Bedarf, falls über Kürzung finanziert', 'Geringerer Staatskonsum.', ['bedarf'], [], ({ v, s }, t) => (s.finanzierung === 'kuerzung' ? v.bedarf[t] : 0)),
   G('svSaldo', 'Saldo der Sozialversicherung', 'Staat', 'mrd', 'Beiträge − Renten und Sachleistungen, vor Ausgleich', 'Fehlbeträge gleicht der Bund aus oder, je nach Schalter, der Beitragssatz.', ['w', 'e', 'rentenanpassung'], [], (z, t) => sozialsaldo(z, t)),
   G('svZusatz', 'Zusätzliche Sozialbeiträge', 'Staat', 'mrd', 'Fehlbetrag, falls über Beiträge ausgeglichen', 'Je zur Hälfte von Beschäftigten und Betrieben.', ['svSaldo'], [], ({ v, s }, t) => (s.sozialversicherung === 'beitrag' && t >= VOR ? 0.7 * v.svZusatz[t - 1] - 0.3 * v.svSaldo[t - 1] : 0)),
-  G('steuereinnahmen', 'Steuern und Beiträge', 'Staat', 'mrd', 'Summe aller Steuern und Sozialbeiträge', 'Abweichung vom Basispfad, auf das Jahr gerechnet.', ['yd', 'w', 'e', 'c', 'gewinn'], [], (z, t) => { const s = steuern(z, t); return s.est + s.unternehmen + s.mwst + s.verbrauch + s.sonstige + s.beitraege }),
+  G('steuereinnahmen', 'Steuern und Beiträge', 'Staat', 'mrd', 'Summe aller Steuern und Sozialbeiträge', 'Abweichung vom Basispfad, auf das Jahr gerechnet.', ['yd', 'w', 'e', 'c', 'gewinn'], [], (z, t) => { const s = steuern(z, t); return s.est + s.unternehmen + s.mwst + s.verbrauch + s.sonstige + s.beitraege + s.lohnabgaben }),
 
   // ------------------------------------------------------------ Branchen
   V(NB, 'xB', 'Produktion je Branche', 'Branchen', 'prozent', 'Leontief-Inverse mal Endnachfrage, auf das BIP abgeglichen', 'Die Nachfrage trifft zuerst einzelne Branchen und dann deren Zulieferer.', ['cZ', 'g', 'iu', 'iw', 'ig', 'x', 'y'], [],
@@ -350,6 +356,12 @@ export const GLEICHUNGEN: (Gleichung | Vektorgleichung)[] = [
   V(NB, 'eB', 'Beschäftigte je Branche', 'Branchen', 'prozent', 'Beschäftigung folgt der Produktion der Branche, auf die Gesamtbeschäftigung abgeglichen', 'Verteilt die gesamtwirtschaftliche Beschäftigung auf die Branchen.', ['xB', 'e'], ['koepfe', 'tempoArbeit'],
     ({ vek, p }, t, j) => vek.eB[j][t - 1] + p.tempoArbeit * (p.koepfe * vek.xB[j][t] - vek.eB[j][t - 1])),
 ]
+
+/** Setzt landesübliche Wörter ein, etwa Pension statt Rente. */
+const wort = (s: string) => TEXTE.woerter.reduce((a, [von, nach]) => a.replaceAll(von, nach), s)
+/** Räder, die es im Land gibt, mit dessen Texten. */
+export const GLEICHUNGEN = ALLE.filter((g) => g.id !== 'lohnabgabe' || F.lohnabgaben > 0).map((g) => ({ ...g, name: wort(g.name), formel: wort(g.formel), erklaerung: wort(g.erklaerung), ...GLEICHUNGSTEXTE[g.id] }))
+if (F.lohnabgaben > 0) for (const id of ['w', 'lohnkosten', 'pB']) GLEICHUNGEN.find((g) => g.id === id)!.von.push('lohnabgabe')
 
 // ================================================================ Hilfsrechnungen
 function nachfragepreis(z: Lauf, t: number, k: keyof typeof anteile): number {
@@ -360,9 +372,10 @@ function nachfragepreis(z: Lauf, t: number, k: keyof typeof anteile): number {
 /** Steueranteil am Preis eines Konsumzwecks: Änderung durch Mehrwert- und Verbrauchsteuern. */
 function steuerZweck(z: Lauf, t: number, k: number): number {
   const c = kal.zwecke[k]
-  const d = h(z, 'mwst', t) / 100 + z.v.mwstZusatz[t], e = h(z, 'mwstErm', t) / 100
   const breit = z.s.indirekt && t >= VOR ? ((z.s.indirekt / 100) * Y0) / A.C : 0
-  return (c.regel * d) / 1.19 + (c.ermaessigt * e) / 1.07 + (c.verbrauchsteuer * h(z, 'energiesteuer', t)) / 100 + breit
+  let s = 0
+  F.mwst.forEach((m, i) => { s += (c[m.feld] * (h(z, m.hebel, t) / 100 + (i ? 0 : z.v.mwstZusatz[t]))) / (1 + m.satz) })
+  return s + (c.verbrauchsteuer * h(z, 'energiesteuer', t)) / 100 + breit
 }
 function endnachfrage(z: Lauf, t: number, i: number): number {
   const { v, vek } = z; let s = 0
@@ -376,7 +389,7 @@ function beschaeftigung(z: Lauf, t: number, g: number): number {
   return s
 }
 interface Haushaltsposten { lohn: number; selbst: number; rente: number; kapital: number; miete: number; zinsen: number; hilfe: number; kindergeld: number; alg: number; steuer: number; beitragAN: number; beitragAG: number }
-const ZINS = { einlagen: 0.0125, un: 0.034, wohn: 0.023, konsum: 0.072, staat: 0.017, uneinlagen: 0.015 } // Durchschnittszinsen der Bestände
+const ZINS = F.zinsen // Durchschnittszinsen der Bestände
 const einlagenzins = (z: Lauf, t: number) => 0.65 * z.v.zTag[t] + 0.35 * z.v.zTermin[t]
 /** Nettozinsen des Haushaltssektors, Abweichung in Mrd. Euro je Jahr. */
 function zinsenHH(z: Lauf, t: number) {
@@ -398,8 +411,8 @@ function posten(z: Lauf, t: number, g: number): Haushaltsposten {
   const zinsen = vermoegenAnteil[g] * 0.6 * zi.einlagen + einkommenRest[g] * (0.4 * zi.einlagen - zi.konsum) - (0.5 * vermoegenAnteil[g] + 0.5 * einkommenRest[g]) * zi.wohn
   const rente = T.rente[g] * (1 + v.rentenanpassung[t])
   const steuerLohn = SKALA.steuer * tarifZeile(z, t, 'steuer', g, w)
-  const steuer = steuerLohn + e.steuer * 0.9 * Math.min(1, e.lohn / Math.max(1, e.lohn + e.selbst + e.rente + e.kapital)) * b + 0.26 * (kap - e.kapital + 0.5 * zinsen) + 0.3 * e.selbst * (nominal - 1) + 0.1 * (rente - T.rente[g]) + (v.estZusatz[t] * e.steuer) / D.est
-  const beitragAN = SKALA.beitragAN * tarifZeile(z, t, 'beitragAN', g, w) + e.beitragAN * 0.85 * b + 0.12 * (rente - T.rente[g]) + (0.5 * v.svZusatz[t] * e.beitragAN) / AN0
+  const steuer = steuerLohn + e.steuer * 0.9 * Math.min(1, e.lohn / Math.max(1, e.lohn + e.selbst + e.rente + e.kapital)) * b + F.grenz.kapital * (kap - e.kapital + 0.5 * zinsen) + F.grenz.selbst * e.selbst * (nominal - 1) + F.grenz.rente * (rente - T.rente[g]) + (v.estZusatz[t] * e.steuer) / D.est
+  const beitragAN = SKALA.beitragAN * tarifZeile(z, t, 'beitragAN', g, w) + e.beitragAN * 0.85 * b + F.grenz.renteBeitrag * (rente - T.rente[g]) + (0.5 * v.svZusatz[t] * e.beitragAN) / AN0
   const beitragAG = SKALA.beitragAG * tarifZeile(z, t, 'beitragAG', g, w) + e.beitragAG * b + (0.5 * v.svZusatz[t] * e.beitragAG) / AG0
   const hilfe = SKALA.grundsicherung * tarifZeile(z, t, 'grundsicherung', g, w) + e.grundsicherung * 0.5 * v.pC[t - 3]
   return {
@@ -418,10 +431,10 @@ function haushaltssumme(z: Lauf, t: number): Haushaltsposten {
 }
 const HH0: Haushaltsposten = (() => { const s = { lohn: LOHN0, selbst: 0, rente: 0, kapital: DIV0, miete: 0, zinsen: 0, hilfe: GRUNDSICHERUNG0, kindergeld: 0, alg: 0, steuer: D.est, beitragAN: AN0, beitragAG: AG0 }; for (const e of E0) { s.selbst += e.selbst; s.rente += e.rente; s.miete += e.miete; s.kindergeld += e.kindergeld } return s })()
 
-const MWST_HH = 0.72 * D.mwst // Rest: Staat, Wohnungsbau und nicht abzugsfähige Käufe
-const VERBRAUCH0 = 95
+const MWST_HH = F.mwstHaushalte * D.mwst // Rest: Staat, Wohnungsbau und nicht abzugsfähige Käufe
+const VERBRAUCH0 = F.verbrauchsteuern
 const SONSTIGE0 = kal.bip.guetersteuern - D.mwst - VERBRAUCH0
-export interface Steuern { est: number; unternehmen: number; mwst: number; verbrauch: number; sonstige: number; beitraege: number }
+export type Steuern = Record<SteuerArt, number>
 /** Einnahmen je Steuerart, Abweichung in Mrd. Euro je Jahr. */
 function steuern(z: Lauf, t: number): Steuern {
   const { v, vek } = z, s = haushaltssumme(z, t)
@@ -429,18 +442,18 @@ function steuern(z: Lauf, t: number): Steuern {
   for (let k = 0; k < NZ; k++) {
     const c = kal.zwecke[k], wert = c.ausgaben * (1 + vek.cZ[k][t]) * (1 + vek.pZ[k][t])
     const breit = z.s.indirekt && t >= VOR ? ((z.s.indirekt / 100) * Y0) / A.C : 0
-    const satz = (c.regel * (0.19 + h(z, 'mwst', t) / 100 + v.mwstZusatz[t])) / 1.19 + (c.ermaessigt * (0.07 + h(z, 'mwstErm', t) / 100)) / 1.07
-    const satz0 = (c.regel * 0.19) / 1.19 + (c.ermaessigt * 0.07) / 1.07
+    let satz = 0, satz0 = 0
+    F.mwst.forEach((m, i) => { satz += (c[m.feld] * (m.satz + h(z, m.hebel, t) / 100 + (i ? 0 : v.mwstZusatz[t]))) / (1 + m.satz); satz0 += (c[m.feld] * m.satz) / (1 + m.satz) })
     mw += wert * (satz + breit) - c.ausgaben * satz0
     vb += c.verbrauchsteuer * c.ausgaben * ((1 + vek.cZ[k][t]) * (1 + h(z, 'energiesteuer', t) / 100) - 1)
   }
-  const rest = (D.mwst - MWST_HH) * ((0.5 * (v.iw[t] + v.pBau[t]) + 0.5 * (v.g[t] + v.pG_[t])) + (h(z, 'mwst', t) / 100 + v.mwstZusatz[t]) / 0.19)
+  const rest = (D.mwst - MWST_HH) * ((0.5 * (v.iw[t] + v.pBau[t]) + 0.5 * (v.g[t] + v.pG_[t])) + (h(z, 'mwst', t) / 100 + v.mwstZusatz[t]) / F.mwst[0].satz)
   const gewinnVorSteuer = flussGewinnVorSteuer(z, t) / GEWINN0V
   const un0 = D.unternehmensteuer.UN + D.unternehmensteuer.FI
   return {
-    est: s.steuer - HH0.steuer, unternehmen: un0 * ((1 + gewinnVorSteuer) * (1 + v.steuerUN[t] / 0.30175) - 1),
-    mwst: mw * 0.94 + rest, verbrauch: vb, sonstige: SONSTIGE0 * (0.5 * v.y[t] + 0.5 * (v.iw[t] + v.hauspreis[t])),
-    beitraege: s.beitragAN - HH0.beitragAN + s.beitragAG - HH0.beitragAG,
+    est: s.steuer - HH0.steuer, unternehmen: un0 * ((1 + gewinnVorSteuer) * (1 + v.steuerUN[t] / F.gewinnsteuerSatz) - 1),
+    mwst: mw * F.mwstEffizienz + rest, verbrauch: vb, sonstige: SONSTIGE0 * (0.5 * v.y[t] + 0.5 * (v.iw[t] + v.hauspreis[t])),
+    beitraege: s.beitragAN - HH0.beitragAN + s.beitragAG - HH0.beitragAG, lohnabgaben: abgabenPrivat(z, t, s) + abgabenStaat(z, t),
   }
 }
 /** Lohnkosten der Volkswirtschaft, Niveau in Mrd. Euro je Jahr. */
@@ -449,7 +462,12 @@ const LOHN_PRIVAT = D.lohnZahlt.UN + D.lohnZahlt.FI
 /** Löhne des Staates: folgen dem Lohnsatz, den Arbeitgeberbeiträgen und dem Staatskonsum. */
 const lohnStaat = (z: Lauf, t: number) => (1 + z.v.w[t]) * (1 + z.v.agKosten[t]) * (1 + z.v.g[t]) - 1
 const LOHN_STAAT = D.lohnZahlt.GK + D.lohnZahlt.SV
-const GEWINN0V = D.bws.UN + D.bws.FI - LOHN_PRIVAT
+/** Lohnabgaben der Betriebe (in Österreich FLAF-Beitrag und Kommunalsteuer), Abweichung. Der Staat zahlt seinen Teil an sich selbst. */
+const abgabenJe = (z: Lauf, t: number) => 1 + (h(z, 'flaf', t) + h(z, 'kommunal', t)) / F.lohnabgabenSatz
+const ABG_STAAT = (F.lohnabgaben * LOHN_STAAT) / D.lohnsumme, ABG_PRIVAT = F.lohnabgaben - ABG_STAAT
+const abgabenStaat = (z: Lauf, t: number) => ABG_STAAT * ((1 + lohnStaat(z, t)) * abgabenJe(z, t) - 1)
+const abgabenPrivat = (z: Lauf, t: number, s: Haushaltsposten) => ABG_PRIVAT * ((lohnPrivat(z, t, s) / LOHN_PRIVAT) * abgabenJe(z, t) - 1)
+const GEWINN0V = D.bws.UN + D.bws.FI - LOHN_PRIVAT - ABG_PRIVAT
 const GEWINN0 = GEWINN0V - D.unternehmensteuer.UN - D.unternehmensteuer.FI - B.unternehmenskredite * ZINS.un
 const lohnPrivat = (z: Lauf, t: number, s: Haushaltsposten) => (LOHN_PRIVAT / (LOHN_PRIVAT + D.lohnZahlt.HH)) * (lohnkostenSumme(z, t, s) - D.lohnsumme - LOHN_STAAT * lohnStaat(z, t)) + LOHN_PRIVAT
 /** Wertschöpfung zu Herstellungspreisen: nominales BIP ohne Gütersteuern. */
@@ -463,18 +481,18 @@ function flussGewinnVorSteuer(z: Lauf, t: number): number { return z.v.t_gewinn[
 function flussGewinn(z: Lauf, t: number): number {
   const s = haushaltssumme(z, t), v = z.v
   const st = v.t_gueter[t]
-  const staat = LOHN_STAAT * lohnStaat(z, t)
+  const staat = LOHN_STAAT * lohnStaat(z, t) + abgabenStaat(z, t)
   const bws = wertschoepfung(z, t, st) - kal.bip.bws
   const privat = (D.bws.UN + D.bws.FI) / (kal.bip.bws - D.bws.GK - D.bws.SV)
   const lohn = lohnPrivat(z, t, s) - LOHN_PRIVAT
-  const vorSteuer = privat * (bws - staat) - lohn
+  const vorSteuer = privat * (bws - staat) - lohn - abgabenPrivat(z, t, s)
   v.t_gewinn[t] = vorSteuer
   const un0 = D.unternehmensteuer.UN + D.unternehmensteuer.FI
-  const steuer = un0 * ((1 + vorSteuer / GEWINN0V) * (1 + v.steuerUN[t] / 0.30175) - 1)
+  const steuer = un0 * ((1 + vorSteuer / GEWINN0V) * (1 + v.steuerUN[t] / F.gewinnsteuerSatz) - 1)
   const zins = B.unternehmenskredite * ((1 + v.kreditUN[t - 1]) * (ZINS.un + v.bUN[t]) - ZINS.un)
   return vorSteuer - steuer - zins
 }
-const SACH_SV = 362
+const SACH_SV = F.sachleistungenSV
 function sozialsaldo(z: Lauf, t: number): number {
   const s = haushaltssumme(z, t), v = z.v
   return s.beitragAN - AN0 + s.beitragAG - AG0 - (s.rente - HH0.rente) - s.alg - SACH_SV * ((1 + v.pG_[t]) - 1)
@@ -485,14 +503,14 @@ function staatssaldo(z: Lauf, t: number): number {
   const zins = B.staatsschuld * v.bStaat[t] + v.schulden[t - 1] * (ZINS.staat + v.bStaat[t])
   const ausgaben = A.G * ((1 + v.g[t]) * (1 + v.pG_[t]) - 1) + A.IG * ((1 + v.ig[t]) * (1 + v.pI[t]) - 1) +
     s.rente - HH0.rente + s.hilfe - HH0.hilfe + s.kindergeld - HH0.kindergeld + s.alg + zins
-  return st.est + st.unternehmen + st.mwst + st.verbrauch + st.sonstige + st.beitraege - ausgaben
+  return st.est + st.unternehmen + st.mwst + st.verbrauch + st.sonstige + st.beitraege + st.lohnabgaben - ausgaben
 }
 
 // ================================================================ Lösung
 const skalar = GLEICHUNGEN.filter((g) => !('n' in g)) as Gleichung[]
 const vektoren = GLEICHUNGEN.filter((g) => 'n' in g) as Vektorgleichung[]
 export const ANZAHL_GLEICHUNGEN = skalar.length + vektoren.reduce((s, g) => s + g.n, 0)
-export const HILFSREIHEN = ['t_gueter', 't_gewinn', 'einlagenHH']
+export const HILFSREIHEN = ['t_gueter', 't_gewinn', 'einlagenHH', ...(F.lohnabgaben > 0 ? [] : ['lohnabgabe'])]
 /** Reine Ausgabegrößen, von denen nichts zurückwirkt; sie werden nach der Iteration einmal gerechnet. */
 const NACHLAUF = new Set(['xB', 'eB'])
 
@@ -502,8 +520,8 @@ export function rechne(szenario: Partial<Szenario> = {}, parameter?: Partial<Wer
   const s: Szenario = { ...LEER, ...szenario }
   const p: Werte = { ...zentralwerte(), ...parameter }
   const reform = RECHTSHEBEL.some((n) => s.hebel[n] !== undefined && abweichung(s, n, 0) !== 0)
-  const T = reform ? tabellieren(rechtNach(s), (s.hebel.rentenniveau ?? 100) / 100) : T0
-  const ml = abweichung(s, 'mindestlohn', 0) !== 0 ? mindestlohnwirkung(s.hebel.mindestlohn!, p.mlAusstrahlung) : null
+  const T = reform ? tabellieren(rechtNach(s.hebel), (s.hebel.rentenniveau ?? 100) / 100) : T0
+  const ml = abweichung(s, 'mindestlohn', 0) !== 0 ? mindestlohnwirkung(F.mindestlohn.jeStunde(s.hebel.mindestlohn!), p.mlAusstrahlung) : null
   const v: Record<string, Reihe> = {}, vek: Record<string, Reihe[]> = {}
   for (const g of skalar) v[g.id] = new Float64Array(L)
   for (const n of HILFSREIHEN) v[n] = new Float64Array(L)
@@ -563,20 +581,20 @@ const nullen = (): Record<Sektor, number> => ({ HH: 0, UN: 0, FI: 0, ZB: 0, GK: 
 
 /** Übrige Übertragungen des Basisjahrs: schließen jede Spalte auf den amtlichen Finanzierungssaldo. */
 let UEBRIGE: Record<Sektor, number> | null = null
-const ZUSCHUSS0 = 130
+const ZUSCHUSS0 = F.zuschussSV
 
 /** Transaktionsmatrix eines Quartals, in Mrd. Euro auf das Jahr gerechnet. Zahler negativ, Empfänger positiv. */
 export function buchung(z: Lauf, t: number): Buchung {
   const { v } = z, s = haushaltssumme(z, t), st = steuern(z, t)
   const zeilen: Buchung['zeilen'] = []
-  const zeile = (name: string, posten: Partial<Record<Sektor, number>>) => { zeilen.push({ name, werte: { ...nullen(), ...posten } }) }
+  const zeile = (name: string, posten: Partial<Record<Sektor, number>>) => { zeilen.push({ name: wort(name), werte: { ...nullen(), ...posten } }) }
   // Güterkäufe und Wertschöpfung: Summe der Käufe gleich Summe der Wertschöpfung plus Gütersteuern
   const kC = A.C * (1 + v.c[t]) * (1 + v.pC[t]), kG = A.G * (1 + v.g[t]) * (1 + v.pG_[t])
   const kW = A.IW * (1 + v.iw[t]) * (1 + v.pI[t]), kU = A.IU * (1 + v.iu[t]) * (1 + v.pI[t]), kI = A.IG * (1 + v.ig[t]) * (1 + v.pI[t])
   const kX = A.X * (1 + v.x[t]) * (1 + v.pX[t]) - A.M * (1 + v.m[t]) * (1 + 0.93 * v.pM[t] + 0.07 * v.pEnergie[t])
   const gueter = st.mwst + st.verbrauch + st.sonstige + kal.bip.guetersteuern
   const bws = kC + kG + kW + kU + kI + kX - gueter
-  const staatslohn = lohnStaat(z, t), gk = D.bws.GK + D.lohnZahlt.GK * staatslohn, sv = D.bws.SV + D.lohnZahlt.SV * staatslohn
+  const staatslohn = lohnStaat(z, t), gk = D.bws.GK + D.lohnZahlt.GK * staatslohn + abgabenStaat(z, t), sv = D.bws.SV + D.lohnZahlt.SV * staatslohn
   const privat = bws - gk - sv, basis = D.bws.HH + D.bws.UN + D.bws.FI
   const svSach = SACH_SV * (1 + v.pG_[t])
   const kaeufe = { HH: -kC - kW, UN: -kU, GK: -(kG - svSach) - kI, SV: -svSach, AU: -kX }
@@ -591,6 +609,10 @@ export function buchung(z: Lauf, t: number): Buchung {
   paar('Einkommensteuer', 'HH', 'GK', s.steuer)
   const un = D.unternehmensteuer.UN + D.unternehmensteuer.FI + st.unternehmen
   zeile('Unternehmensteuern', { UN: (-un * D.unternehmensteuer.UN) / (D.unternehmensteuer.UN + D.unternehmensteuer.FI), FI: (-un * D.unternehmensteuer.FI) / (D.unternehmensteuer.UN + D.unternehmensteuer.FI), GK: un })
+  if (F.lohnabgaben) {
+    const ab = ABG_PRIVAT + abgabenPrivat(z, t, s), q0 = D.lohnZahlt.UN / LOHN_PRIVAT
+    zeile('Lohnabgaben (FLAF, Kommunalsteuer)', { UN: -ab * q0, FI: -ab * (1 - q0), GK: ab })
+  }
   paar('Renten und Arbeitslosengeld', 'SV', 'HH', D.geldleistungenSV + s.rente - HH0.rente + s.alg)
   paar('Grundsicherung und Kindergeld', 'GK', 'HH', D.geldleistungenGK + s.hilfe - HH0.hilfe + s.kindergeld - HH0.kindergeld)
   paar('Ausschüttungen', 'UN', 'HH', s.kapital)
@@ -600,7 +622,7 @@ export function buchung(z: Lauf, t: number): Buchung {
   paar('Zinsen auf Haushaltskredite', 'HH', 'FI', B.wohnkredite * ZINS.wohn + B.konsumkredite * ZINS.konsum + zi.wohn + zi.konsum)
   paar('Zinsen auf Unternehmenskredite', 'UN', 'FI', B.unternehmenskredite * (1 + v.kreditUN[t - 1]) * (ZINS.un + v.bUN[t]))
   const zs = (B.staatsschuld + v.schulden[t - 1]) * ZINS.staat + (B.staatsschuld + v.schulden[t - 1]) * v.bStaat[t]
-  zeile('Zinsen auf Staatsschulden', { GK: -zs, FI: 0.55 * zs, AU: 0.45 * zs })
+  zeile('Zinsen auf Staatsschulden', { GK: -zs, FI: F.schuldInland * zs, AU: (1 - F.schuldInland) * zs })
   // Ausgleich der Sozialversicherung über den Bundeszuschuss; bei Ausgleich über Beiträge bleibt er fest
   const luecke = z.s.sozialversicherung === 'zuschuss' ? -(v.svSaldo[t]) : 0
   paar('Bundeszuschuss', 'GK', 'SV', ZUSCHUSS0 + luecke)
@@ -634,7 +656,7 @@ export function bilanz(z: Lauf): { zeilen: { name: string; werte: Record<Sektor,
     const f = { vers: ANLAGE.versicherung * d('HH'), akt: ANLAGE.aktien * d('HH'), anl: ANLAGE.anleihen * d('HH') }
     const eHH = d('HH') - f.vers - f.akt - f.anl + kW + kK
     const eUN = d('UN') + kUN + f.akt, eSV = d('SV'), neu = -d('GK')
-    const anlFI = 0.55 * (neu - f.anl), anlAU = 0.45 * (neu - f.anl)
+    const anlFI = F.schuldInland * (neu - f.anl), anlAU = (1 - F.schuldInland) * (neu - f.anl)
     const zbFI = -(d('FI') - (kUN + kW + kK) - anlFI + eHH + eUN + eSV + f.vers) // Kredit der Zentralbank an Banken, Rest der Bankbilanz
     const zbAU = d('AU') - anlAU // Forderung des Auslands an die Zentralbank (TARGET)
     const fort = (k: keyof typeof st, x: number) => { st[k] = st[k] / w + x }
@@ -644,7 +666,7 @@ export function bilanz(z: Lauf): { zeilen: { name: string; werte: Record<Sektor,
     aus.push({ probe: st.zbFI - st.zbAU, zeilen: [
       zl('Einlagen', { HH: st.einlagenHH, UN: st.einlagenUN, SV: st.einlagenSV, FI: -(st.einlagenHH + st.einlagenUN + st.einlagenSV) }),
       zl('Unternehmenskredite', { UN: -kr, FI: kr }), zl('Bau- und Konsumkredite', { HH: -hk, FI: hk }),
-      zl('Staatsanleihen', { GK: -st.schuldenGK, HH: st.anleihen, FI: 0.55 * (st.schuldenGK - st.anleihen), AU: 0.45 * (st.schuldenGK - st.anleihen) }),
+      zl('Staatsanleihen', { GK: -st.schuldenGK, HH: st.anleihen, FI: F.schuldInland * (st.schuldenGK - st.anleihen), AU: (1 - F.schuldInland) * (st.schuldenGK - st.anleihen) }),
       zl('Aktien (Käufe)', { HH: st.aktien, UN: -st.aktien }), zl('Versicherungen', { HH: st.versicherung, FI: -st.versicherung }),
       zl('Zentralbankkredit und TARGET', { FI: -st.zbFI, ZB: st.zbFI - st.zbAU, AU: st.zbAU }),
     ] })

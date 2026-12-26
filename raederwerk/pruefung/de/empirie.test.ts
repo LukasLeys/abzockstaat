@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rechne, VOR } from '../src/modell/modell.ts'
-import { gegenproben } from './empirie.ts'
-import { LOEHNE } from '../src/modell/mindestlohn.ts'
-import kal from '../src/modell/kalibrierung.json' with { type: 'json' }
+import { rechne, VOR } from '../../src/modell/modell.ts'
+import { gegenproben } from './gegenproben.ts'
+import { LOEHNE } from '../../src/modell/mindestlohn.ts'
+import { kal } from '#land'
 
 test('Empirische Bänder (Verfehlen wird ausgewiesen, nicht verboten)', (t) => {
   for (const g of gegenproben()) t.diagnostic(`${g.trifft ? 'getroffen' : 'VERFEHLT'}: ${g.name}: ${g.ist.toFixed(2)} ${g.einheit}, Band ${g.band.join(' bis ')}`)

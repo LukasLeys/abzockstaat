@@ -1,7 +1,7 @@
-import kal from '../modell/kalibrierung.json' with { type: 'json' }
+import { BEISPIELE as ALLE_BEISPIELE, F, kal, PARAMETER, QUELLEN, TEXTE } from '#land'
 import { branchenwerte, kanaele, kaufkraft, reihe, REIHEN, typwerte, zweckwerte, type Band } from '../modell/ausgabe.ts'
 import { ANZAHL_GLEICHUNGEN, bilanz, buchung, GLEICHUNGEN, NG, rechne, SEKTOREN, SEKTORNAMEN, SKALA, steuern, VOR, type Ergebnis } from '../modell/modell.ts'
-import { PARAMETER, QUELLEN, type Parameter, type ParamName, type Werte } from '../modell/parameter.ts'
+import type { Parameter, ParamName, Werte } from '../modell/parameter.ts'
 import { HEBEL, LEER, type Hebel, type HebelName, type Szenario } from '../modell/szenario.ts'
 import { RAEDER, VERBINDUNGEN, VERBINDUNGEN_KLEIN, zahnkranz } from './raeder.ts'
 import { dekodieren, kodieren } from './teilen.ts'
@@ -9,7 +9,7 @@ import { dekodieren, kodieren } from './teilen.ts'
 declare const PRIVAT: boolean
 declare const ARBEITER: string
 declare const BERICHT: {
-  bundesbank: { name: string; zeilen: { groesse: string; soll: number; ist: number }[] }[]
+  vorbild: { name: string; zeilen: { groesse: string; soll: number; ist: number }[] }[]
   empirie: { name: string; ist: number; band: [number, number]; einheit: string; trifft: boolean; anmerkung: string }[]
 }
 
@@ -34,27 +34,21 @@ const speicher = {
 }
 
 // ---------------------------------------------------------------- Zustand
-let szenario: Szenario = dekodieren(location.hash.slice(1), PRIVAT)
+/** Linkanhang: Land, dann das Szenario, etwa #at-s-leitzins-4. */
+const ausLink = () => dekodieren(location.hash.slice(1).replace(/^(at|de)-?/, ''), PRIVAT)
+const linkanhang = () => `${F.id}${leer() ? '' : `-${kodieren(szenario)}`}`
+let szenario: Szenario = ausLink()
 let eigene: Partial<Werte> = {}
 let quartal = 11
 let lauf: Ergebnis = rechne()
 let band: Band | null = null
 let branchenmass: 'produktion' | 'stellen' | 'preis' | 'lohn' = 'produktion'
 let zusatz = 'hauspreis'
-interface Gespeichert { name: string; szenario: Szenario; parameter: Partial<Werte> }
+interface Gespeichert { land?: string; name: string; szenario: Szenario; parameter: Partial<Werte> }
 let vergleich: { name: string; lauf: Ergebnis } | null = null
 const leer = () => Object.keys(szenario.hebel).length === 0
 
-const BEISPIELE: [string, Partial<Szenario>][] = [
-  ['Leitzins auf 4 %', { hebel: { leitzins: 4 } }],
-  ['Mindestlohn 15 €', { hebel: { mindestlohn: 15 } }],
-  ['Mehrwertsteuer 16 % für ein halbes Jahr', { hebel: { mwst: 16, mwstErm: 5 }, dauer: { mwst: 2, mwstErm: 2 } }],
-  ['Grundfreibetrag 15.000 €', { hebel: { grundfreibetrag: 15000 } }],
-  ['Rentenbeitrag 21 %', { hebel: { rente: 21 } }],
-  ['1 % des BIP mehr öffentliche Investitionen', { hebel: { staatsinvest: 1 } }],
-  ['Spitzensteuersatz 49 %', { hebel: { spitzensatz: 49, reichensatz: 49 } }],
-  ...(PRIVAT ? [['Energiepreise verdoppelt', { hebel: { energiepreis: 100 }, dauer: { energiepreis: 8 } }], ['Weltnachfrage −10 %', { hebel: { weltnachfrage: -10 } }]] as [string, Partial<Szenario>][] : []),
-]
+const BEISPIELE = ALLE_BEISPIELE.filter((b) => PRIVAT || !b[2])
 
 // ---------------------------------------------------------------- Hebel
 const wertText = (h: Hebel, w: number) => {
@@ -73,14 +67,14 @@ function baueHebel() {
       <input type="range" id="h-${k}" min="${h.min}" max="${h.max}" step="${h.schritt}" aria-describedby="e-${k}">
       <small id="e-${k}">${h.erklaerung}</small><small class="warn" hidden>Weit weg vom Bekannten. Hier sind die Zahlen nur grob.</small>
       ${h.dauerWaehlbar ? `<select aria-label="Dauer: ${h.name}" data-dauer="${k}" hidden>${DAUERN.map(([q, t]) => `<option value="${q}">${t}</option>`).join('')}</select>` : ''}</div>`).join('')}</details>`).join('') +
-    `<fieldset><legend>Wer bezahlt?</legend>${([['schulden', 'Schulden'], ['est', 'Höhere oder niedrigere Einkommensteuer'], ['mwst', 'Höhere oder niedrigere Mehrwertsteuer'], ['kuerzung', 'Weniger oder mehr Staatsausgaben']] as const).map(([w, t]) => `<label><input type="radio" name="fin" id="f-${w}" value="${w}">${t}</label>`).join('')}</fieldset>
+    `<fieldset><legend>Wer bezahlt?</legend>${([['schulden', 'Schulden'], ['est', TEXTE.finEst], ['mwst', TEXTE.finMwst], ['kuerzung', 'Weniger oder mehr Staatsausgaben']] as const).map(([w, t]) => `<label><input type="radio" name="fin" id="f-${w}" value="${w}">${t}</label>`).join('')}</fieldset>
     <fieldset><legend>Spielregeln</legend>
-      <label><input type="checkbox" id="r-sv">Sozialkassen gleichen über Beiträge aus, nicht über den Bund</label>
-      <label><input type="checkbox" id="r-zins">EZB reagiert auf Deutschland</label>
-      <label><input type="checkbox" id="r-rad">Steuertarif steigt mit den Preisen</label></fieldset>`
+      <label><input type="checkbox" id="r-sv">${TEXTE.svAusgleich}</label>
+      <label><input type="checkbox" id="r-zins">${TEXTE.zinsregel}</label>
+      <label><input type="checkbox" id="r-rad">${TEXTE.tarifAufRaedern}</label></fieldset>`
   for (const [k] of sichtbar) $<HTMLInputElement>(`#h-${k}`).addEventListener('input', (e) => {
     const w = +(e.target as HTMLInputElement).value
-    if (Math.abs(w - HEBEL[k].basis) < 1e-9 || Math.abs(w - HEBEL[k].basis) < HEBEL[k].schritt * 0.4) { delete szenario.hebel[k]; delete szenario.dauer[k] } else szenario.hebel[k] = w
+    if (Math.abs(w - HEBEL[k]!.basis) < 1e-9 || Math.abs(w - HEBEL[k]!.basis) < HEBEL[k]!.schritt * 0.4) { delete szenario.hebel[k]; delete szenario.dauer[k] } else szenario.hebel[k] = w
     aendern()
   })
   document.querySelectorAll<HTMLSelectElement>('[data-dauer]').forEach((s) => s.addEventListener('change', () => { const k = s.dataset.dauer as HebelName; if (+s.value) szenario.dauer[k] = +s.value; else delete szenario.dauer[k]; aendern() }))
@@ -91,7 +85,7 @@ function baueHebel() {
   $('#zurueck').addEventListener('click', () => { szenario = { ...LEER, hebel: {}, dauer: {} }; aendern() })
   $('#teilen').addEventListener('click', async (e) => {
     const k = e.target as HTMLElement
-    try { await navigator.clipboard.writeText(`${location.href.split('#')[0]}#${kodieren(szenario)}`); k.textContent = 'Kopiert' } catch { k.textContent = 'Siehe Adresszeile' }
+    try { await navigator.clipboard.writeText(`${location.href.split('#')[0]}#${linkanhang()}`); k.textContent = 'Kopiert' } catch { k.textContent = 'Siehe Adresszeile' }
     setTimeout(() => (k.textContent = 'Link kopieren'), 2000)
   })
 }
@@ -118,8 +112,7 @@ function aendern() { zeigeHebel(); if (!geplant) geplant = requestAnimationFrame
 function neuRechnen() {
   lauf = rechne(szenario, eigene)
   band = null
-  const k = kodieren(szenario)
-  try { history.replaceState(null, '', k ? `#${k}` : location.pathname + location.search) } catch { /* eingebettete Ansicht */ }
+  try { history.replaceState(null, '', `#${linkanhang()}`) } catch { /* eingebettete Ansicht */ }
   allesZeigen()
   arbeiter?.terminate(); arbeiter = null
   clearTimeout(bandUhr); clearTimeout(kanalUhr)
@@ -245,7 +238,7 @@ async function bildSpeichern() {
   const t = hebelListe.filter(([x]) => szenario.hebel[x] !== undefined).map(([x, y]) => `${y.name} ${wertText(y, szenario.hebel[x]!)}${szenario.dauer[x] ? ` (${szenario.dauer[x]} Quartale)` : ''}`).join(', ') || 'Basispfad'
   c.fillText(`${t}, ${zeitText(quartal)}`, rand, 38, b)
   c.drawImage(bild, rand, kopf, b, h); c.font = '14px Archivo, sans-serif'
-  c.fillText('Räderwerk, Modellrechnung für Deutschland. Abweichung vom Basispfad in % oder Prozentpunkten.', rand, h + kopf + 26, b)
+  c.fillText(`Räderwerk, Modellrechnung für ${TEXTE.land}. Abweichung vom Basispfad in % oder Prozentpunkten.`, rand, h + kopf + 26, b)
   const a = document.createElement('a'); a.download = 'raederwerk.png'; a.href = l.toDataURL('image/png'); a.click()
 }
 function zeigehinweis(e: PointerEvent) {
@@ -265,22 +258,21 @@ function balken(zeilen: [string, number][], e: string, stellen?: number): string
   return zeilen.map(([name, w]) => `<div class="bz"><span>${esc(name)}</span><span class="feld" style="--null:${n}%"><i class="${w < 0 ? 'neg' : ''}" style="left:${w < 0 ? n - (-w / sp) * 100 : n}%;width:${((Math.abs(w) / sp) * 100).toFixed(2)}%"></i></span><span>${vz(w, stellen)} ${e}</span></div>`).join('')
 }
 const GRUPPENNAMEN = ['Ärmstes Zehntel', '2. Zehntel', '3. Zehntel', '4. Zehntel', '5. Zehntel', '6. Zehntel', '7. Zehntel', '8. Zehntel', '9. Zehntel', 'Obere 10 bis 1 %', 'Oberstes 1 %', 'Oberstes Promille']
-const TYPNAMEN = ['Alleinstehende', 'Alleinerziehende', 'Paare ohne Kind', 'Paare mit Kindern', 'Rentnerhaushalte', 'Grundsicherung']
 const MASSE = { produktion: ['Produktion', '%', undefined], stellen: ['Stellen', 'Tsd.', 1], preis: ['Preise', '%', undefined], lohn: ['Löhne', '%', undefined] } as const
 function zeigeVerteilung() {
   $('#vtitel').textContent = `Wer gewinnt, wer verliert: ${zeitText(quartal)}`
   $('#zehntel').innerHTML = `<h3>Kaufkraft nach Einkommen</h3>${balken(kaufkraft(lauf, quartal).map((w, g) => [GRUPPENNAMEN[g], w]), '%', 2)}<p class="klein">Verfügbares Einkommen nach Steuern und Leistungen, bereinigt um die Preise des jeweiligen Warenkorbs. Der Gini-Koeffizient ändert sich um ${vz(wert('gini'), 2)} Punkte.</p>`
-  $('#typen').innerHTML = `<h3>Kaufkraft nach Haushaltstyp</h3>${balken(typwerte(lauf, quartal).map((w, g) => [TYPNAMEN[g], w]), '%', 2)}<p class="klein">Ohne Zinserträge und Kreditzinsen. Jeder Typ fasst arme und reiche Haushalte zusammen.</p>`
+  $('#typen').innerHTML = `<h3>Kaufkraft nach Haushaltstyp</h3>${balken(typwerte(lauf, quartal).map((w, g) => [TEXTE.typen[g], w]), '%', 2)}<p class="klein">Ohne Zinserträge und Kreditzinsen. Jeder Typ fasst arme und reiche Haushalte zusammen.</p>`
 }
 function zeigeBranchen() {
   const [n, e, st] = MASSE[branchenmass]
   $('#branchenwahl').innerHTML = Object.entries(MASSE).map(([k, m]) => `<button type="button" data-m="${k}" aria-pressed="${k === branchenmass}">${m[0]}</button>`).join('')
   $('#branchenbalken').innerHTML = `<h3>${n} je Branche</h3>${balken(branchenwerte(lauf, quartal).map((b) => [b.name, b[branchenmass]]), e, st)}`
-  $('#zweckbalken').innerHTML = `<h3>Was Verbraucher bezahlen</h3>${balken(zweckwerte(lauf, quartal).map((z) => [z.name, z.preis]), '%', 2)}<p class="klein">Verbraucherpreise nach Zweck, einschließlich Mehrwert- und Verbrauchsteuern.</p>`
+  $('#zweckbalken').innerHTML = `<h3>Was Verbraucher bezahlen</h3>${balken(zweckwerte(lauf, quartal).map((z) => [z.name, z.preis]), '%', 2)}<p class="klein">${TEXTE.verbraucherHinweis}</p>`
 }
 function zeigeStaat() {
   const s = steuern(lauf, quartal + VOR), v = lauf.v, t = quartal + VOR, ein = Object.values(s).reduce((a, b) => a + b, 0)
-  $('#steuern').innerHTML = `<h3>Einnahmen und Saldo, Mrd. Euro im Jahr</h3>${balken([['Einkommensteuer', s.est], ['Unternehmensteuern', s.unternehmen], ['Mehrwertsteuer', s.mwst], ['Verbrauchsteuern', s.verbrauch], ['Übrige Steuern', s.sonstige], ['Sozialbeiträge', s.beitraege], ['Ausgaben und Zinsen', ein - v.saldo[t]], ['Saldo', v.saldo[t]]], '', 1)}<p class="klein">Der Saldo ist Einnahmen minus Ausgaben, mit allen Rückwirkungen. Ein Minus heißt: mehr neue Schulden.</p>`
+  $('#steuern').innerHTML = `<h3>Einnahmen und Saldo, Mrd. Euro im Jahr</h3>${balken([...TEXTE.steuerarten.map(([n, k]) => [n, s[k]] as [string, number]), ['Ausgaben und Zinsen', ein - v.saldo[t]], ['Saldo', v.saldo[t]]], '', 1)}<p class="klein">Der Saldo ist Einnahmen minus Ausgaben, mit allen Rückwirkungen. Ein Minus heißt: mehr neue Schulden.</p>`
 }
 function zeigeKanaele() {
   const k = kanaele(szenario, eigene, 'y', quartal)
@@ -304,7 +296,7 @@ function radKarte(id: string) {
   const knoepfe = (l: { id: string; name: string }[]) => `<div class="links">${l.map((x) => `<button type="button" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>`
   zeigeKarte(`<h2 id="kartentitel">${esc(g.name)}</h2><p>${esc(g.erklaerung)}</p>${kurve(id, Math.min(640, innerWidth - 24) - 50)}
     <h3>So wird es gerechnet</h3><p class="formel">${esc(g.formel)}</p>
-    ${id === 'w' ? '<p class="klein">Die Kurve zeigt den Durchschnittslohn, also einschließlich der Wirkung des Mindestlohns. Die Formel beschreibt die allgemeine Lohnentwicklung.</p>' : ''}
+    ${id === 'w' ? `<p class="klein">${TEXTE.lohnHinweis}</p>` : ''}
     ${g.param.length ? `<h3>Stellgrößen</h3><ul>${g.param.map((k) => { const p: Parameter = PARAMETER[k], q = p.quelle ? QUELLEN[p.quelle] : null; return `<li>${esc(p.name)}: <strong>${zahl(eigene[k] ?? p.wert)}</strong> ${esc(p.einheit ?? '')} (Band ${zahl(p.band[0])} bis ${zahl(p.band[1])}) ${statusText(p)}${q ? ` <a href="${q[1]}" target="_blank" rel="noopener">${esc(q[0])}</a>` : ''}</li>` }).join('')}</ul>` : ''}
     ${g.von.length ? `<h3>Wird angetrieben von</h3>${knoepfe(g.von.map((v) => gl(v)!))}` : ''}${nach.length ? `<h3>Treibt an</h3>${knoepfe(nach)}` : ''}`)
 }
@@ -323,11 +315,11 @@ function verbindungsKarte(a: string, b: string) {
 
 // ---------------------------------------------------------------- Annahmen, Gleichungen, Prüfung
 function baueAnnahmen() {
-  const gruppen: [string, string[]][] = [['geprüft', []], ['entnommen', []], ['Annahme', []], ['kalibriert', []]]
+  const gruppen = ([['geprüft', []], ['entnommen', []], ['übernommen', []], ['Annahme', []], ['kalibriert', []]] as [string, string[]][]).filter(([s]) => parameter.some(([, p]) => p.status === s))
   const n = (s: string) => parameter.filter(([, p]) => p.status === s).length
-  $('#annahmen').innerHTML = `<h2>Annahmen ändern</h2><p class="klein" style="margin-top:10px">${parameter.length} Stellgrößen bestimmen, wie stark und wie schnell die Räder ineinandergreifen. ${n('geprüft')} davon sind gegen die Quelle geprüft, ${n('entnommen')} aus einer Quelle übernommen, ${n('Annahme')} sind übliche Größenordnungen ohne geprüften Beleg. ${n('kalibriert')} sind so eingestellt, dass das Modell die Rechnungen der Bundesbank trifft. ${PRIVAT ? 'In dieser Fassung sind auch Werte außerhalb der Bänder erlaubt.' : 'Sie können jede innerhalb ihres Bandes verschieben.'}</p>
+  $('#annahmen').innerHTML = `<h2>Annahmen ändern</h2><p class="klein" style="margin-top:10px">${parameter.length} Stellgrößen bestimmen, wie stark und wie schnell die Räder ineinandergreifen. ${[n('geprüft') && `${n('geprüft')} davon sind gegen die Quelle geprüft`, n('entnommen') && `${n('entnommen')} aus einer Quelle übernommen`, n('übernommen') && `${n('übernommen')} wurden für Deutschland gemessen und auf Österreich übertragen`, `${n('Annahme')} sind übliche Größenordnungen ohne geprüften Beleg`].filter(Boolean).join(', ')}. ${n('kalibriert')} sind so eingestellt, dass das Modell die Rechnungen aus ${TEXTE.vorbild} ungefähr trifft. ${PRIVAT ? 'In dieser Fassung sind auch Werte außerhalb der Bänder erlaubt.' : 'Sie können jede innerhalb ihres Bandes verschieben.'}</p>
   <div class="szen"><button type="button" id="p-zurueck">Alle Annahmen zurücksetzen</button></div>
-  ${gruppen.map(([s]) => `<details><summary>${{ geprüft: 'Geprüft', entnommen: 'Aus einer Quelle entnommen', Annahme: 'Annahmen ohne geprüften Beleg', kalibriert: 'An das Bundesbank-Modell angepasst' }[s]} (${n(s)})</summary><div class="plist">${parameter.filter(([, p]) => p.status === s).map(([k, p]) => {
+  ${gruppen.map(([s]) => `<details><summary>${{ geprüft: 'Geprüft', entnommen: 'Aus einer Quelle entnommen', übernommen: 'Für Deutschland gemessen, auf Österreich übertragen', Annahme: 'Annahmen ohne geprüften Beleg', kalibriert: `An Rechnungen aus ${TEXTE.vorbild} angepasst` }[s]} (${n(s)})</summary><div class="plist">${parameter.filter(([, p]) => p.status === s).map(([k, p]) => {
     const [a, b] = p.band, st = Math.max(0.001, +((b - a) / 50).toPrecision(1))
     return `<div class="regler" data-p="${k}"><div class="z"><label for="p-${k}">${esc(p.name)}</label>${PRIVAT ? `<input type="number" id="p-${k}" step="any" value="${p.wert}" style="width:7.5em">` : `<output for="p-${k}">${zahl(p.wert)}</output>`}</div>${PRIVAT ? '' : `<input type="range" id="p-${k}" min="${a}" max="${b}" step="any" value="${p.wert}">`}<small>Band ${zahl(a)} bis ${zahl(b)}${p.einheit ? `, ${esc(p.einheit)}` : ''}${p.quelle ? `, <a href="${QUELLEN[p.quelle][1]}" target="_blank" rel="noopener">${esc(QUELLEN[p.quelle][0])}</a>` : ''}</small></div>`.replace(`step="any" value="${p.wert}">`, `step="${PRIVAT ? 'any' : st / 10}" value="${p.wert}">`)
   }).join('')}</div></details>`).join('')}`
@@ -348,14 +340,14 @@ function baueGleichungen() {
 }
 function bauePruefung() {
   const verfehlt = BERICHT.empirie.filter((g) => !g.trifft).length
-  $('#pruefung').innerHTML = `<h2>Wie gut ist das Modell?</h2><p class="klein" style="margin-top:10px">An die Rechnungen der Bundesbank wurde es angepasst; dass es sie trifft, ist also kein unabhängiger Beweis. Die Gegenprobe mit gemessenen Wirkungen besteht es nur zum Teil: ${verfehlt} von ${BERICHT.empirie.length} Werten liegen daneben.</p>
-  <details open><summary>Gegenprobe mit gemessenen Wirkungen</summary><div class="scroll"><table><thead><tr><th>Ereignis</th><th>Modell</th><th>Messung</th><th>Ergebnis</th></tr></thead><tbody>${BERICHT.empirie.map((g) => `<tr><td>${g.name}<br><span class="klein">${g.anmerkung}</span></td><td>${vz(g.ist, g.einheit === '%' ? 2 : 0)} ${g.einheit}</td><td>${zahl(g.band[0])} bis ${zahl(g.band[1])}</td><td>${g.trifft ? 'getroffen' : '<strong>verfehlt</strong>'}</td></tr>`).join('')}</tbody></table></div></details>
-  <details><summary>Vergleich mit dem Modell der Bundesbank</summary><div class="scroll"><table><thead><tr><th>Änderung und Größe</th><th>Bundesbank</th><th>Räderwerk</th></tr></thead><tbody>${BERICHT.bundesbank.flatMap((r) => r.zeilen.map((z) => `<tr><td>${r.name}: ${z.groesse}</td><td>${vz(z.soll, 2)} %</td><td>${vz(z.ist, 2)} %</td></tr>`)).join('')}</tbody></table></div></details>
-  <details><summary>Steuerrecht und Daten</summary><p class="klein">Einkommensteuer, Sozialbeiträge, Kindergeld, Grundsicherung, Wohngeld und Kinderzuschlag stimmen für 220 Musterhaushalte mit dem Forschungsmodell GETTSIM überein (höchstens 1 % Abweichung beim Nettoeinkommen, 3 % bei Wohngeld und Kinderzuschlag). Die 211 nachgebildeten Haushalte ergeben hochgerechnet ${nf(0).format(100 / SKALA.steuer)} % der amtlichen Einkommensteuer und ${nf(0).format(100 / SKALA.lohn)} % der Löhne; ein fester Faktor gleicht das aus. Grundsicherung und Wohngeld zählt die Rechnung mehr als doppelt so hoch wie die Haushaltsansätze, weil viele Berechtigte keinen Antrag stellen.</p></details>`
+  $('#pruefung').innerHTML = `<h2>Wie gut ist das Modell?</h2><p class="klein" style="margin-top:10px">${TEXTE.pruefSatz} ${verfehlt ? `Die Gegenprobe besteht es nur zum Teil: ${verfehlt} von ${BERICHT.empirie.length} Werten liegen daneben.` : 'Die Gegenprobe besteht es.'}</p>
+  <details open><summary>${TEXTE.probenTitel}</summary><div class="scroll"><table><thead><tr><th>Ereignis</th><th>Modell</th><th>${TEXTE.probenKopf}</th><th>Ergebnis</th></tr></thead><tbody>${BERICHT.empirie.map((g) => `<tr><td>${g.name}<br><span class="klein">${g.anmerkung}</span></td><td>${vz(g.ist, g.einheit === 'Tausend' ? 0 : 2)} ${g.einheit}</td><td>${zahl(g.band[0])} bis ${zahl(g.band[1])}</td><td>${g.trifft ? 'getroffen' : '<strong>verfehlt</strong>'}</td></tr>`).join('')}</tbody></table></div></details>
+  <details><summary>Vergleich mit ${TEXTE.vorbild}</summary><div class="scroll"><table><thead><tr><th>Änderung und Größe</th><th>${TEXTE.vorbildKurz}</th><th>Räderwerk</th></tr></thead><tbody>${BERICHT.vorbild.flatMap((r) => r.zeilen.map((z) => `<tr><td>${r.name}: ${z.groesse}</td><td>${vz(z.soll, 2)} %</td><td>${vz(z.ist, 2)} %</td></tr>`)).join('')}</tbody></table></div></details>
+  <details><summary>Steuerrecht und Daten</summary><p class="klein">${TEXTE.rechtspruefung(SKALA)}</p></details>`
 }
 
 // ---------------------------------------------------------------- Private Fassung
-const SPEICHERORT = 'raederwerk-szenarien'
+const SPEICHERORT = F.id === 'de' ? 'raederwerk-szenarien' : `raederwerk-szenarien-${F.id}`
 const gespeichert = () => speicher.lies<Gespeichert[]>(SPEICHERORT, [])
 function herunterladen(name: string, text: string, art: string, knopf: HTMLElement) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: art })); a.download = name; a.click()
@@ -374,16 +366,17 @@ function bauePrivat() {
   p.innerHTML = `<h2>Eigene Szenarien</h2><div class="szen"><input type="text" id="s-name" placeholder="Name" aria-label="Name des Szenarios"><button type="button" id="s-sichern" class="voll">Speichern</button><button type="button" id="s-csv">Zeitreihen als CSV</button><button type="button" id="s-json">Szenarien als Datei</button><button type="button" id="s-laden">Datei einlesen</button><input type="file" id="s-datei" accept=".json,application/json" hidden></div><div id="s-liste"></div>
   <details id="konten"><summary>Buchhaltung: wer zahlt an wen</summary><div class="scroll" id="kontentafel"></div></details>`
   $('#s-sichern').addEventListener('click', () => { const i = $<HTMLInputElement>('#s-name'), name = i.value.trim() || `Szenario ${gespeichert().length + 1}`; speicher.schreib(SPEICHERORT, [...gespeichert().filter((g) => g.name !== name), { name, szenario, parameter: eigene }]); i.value = ''; zeigeListe() })
-  $('#s-csv').addEventListener('click', (e) => herunterladen('raederwerk.csv', csv(), 'text/csv', e.currentTarget as HTMLElement))
-  $('#s-json').addEventListener('click', (e) => herunterladen('raederwerk-szenarien.json', JSON.stringify([...gespeichert(), { name: 'Zuletzt eingestellt', szenario, parameter: eigene }], null, 1), 'application/json', e.currentTarget as HTMLElement))
+  $('#s-csv').addEventListener('click', (e) => herunterladen(`raederwerk-${F.id}.csv`, csv(), 'text/csv', e.currentTarget as HTMLElement))
+  $('#s-json').addEventListener('click', (e) => herunterladen(`raederwerk-szenarien-${F.id}.json`, JSON.stringify([...gespeichert().map((g) => ({ land: F.id, ...g })), { land: F.id, name: 'Zuletzt eingestellt', szenario, parameter: eigene }], null, 1), 'application/json', e.currentTarget as HTMLElement))
   $('#s-laden').addEventListener('click', () => $('#s-datei').click())
   $('#s-datei').addEventListener('change', async (e) => {
     const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return
     try {
       const d = JSON.parse(await f.text()); if (!Array.isArray(d)) throw 0
-      const neu: Gespeichert[] = d.filter((x) => typeof x?.name === 'string' && x.szenario?.hebel).map((x) => ({ name: x.name, szenario: dekodieren(kodieren({ ...LEER, ...x.szenario, dauer: x.szenario.dauer ?? {} }), true), parameter: Object.fromEntries(Object.entries(x.parameter ?? {}).filter(([k, w]) => k in PARAMETER && Number.isFinite(w))) as Partial<Werte> }))
+      const neu: Gespeichert[] = d.filter((x) => typeof x?.name === 'string' && x.szenario?.hebel && (x.land ?? 'de') === F.id).map((x) => ({ name: x.name, szenario: dekodieren(kodieren({ ...LEER, ...x.szenario, dauer: x.szenario.dauer ?? {} }), true), parameter: Object.fromEntries(Object.entries(x.parameter ?? {}).filter(([k, w]) => k in PARAMETER && Number.isFinite(w))) as Partial<Werte> }))
+      if (!neu.length) throw 0
       speicher.schreib(SPEICHERORT, [...gespeichert().filter((g) => !neu.some((x) => x.name === g.name)), ...neu]); zeigeListe()
-    } catch { $('#s-liste').insertAdjacentHTML('afterbegin', '<p>Diese Datei enthält keine Szenarien.</p>') }
+    } catch { $('#s-liste').insertAdjacentHTML('afterbegin', `<p>Diese Datei enthält keine Szenarien für ${TEXTE.land}.</p>`) }
   })
   $('#s-liste').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button'); if (!b) return
@@ -433,9 +426,18 @@ $('#raeder').addEventListener('keydown', (e) => { const k = e as KeyboardEvent; 
 karte.addEventListener('click', (e) => { if (e.target === karte) karte.close() })
 document.addEventListener('pointermove', zeigehinweis); document.addEventListener('pointerdown', zeigehinweis)
 addEventListener('scroll', () => document.querySelector('.hinweis')?.remove(), { passive: true })
-addEventListener('hashchange', () => { szenario = dekodieren(location.hash.slice(1), PRIVAT); aendern() })
+addEventListener('hashchange', () => { if (/^#(at|de)/.test(location.hash) && !location.hash.startsWith(`#${F.id}`)) { location.reload(); return } szenario = ausLink(); aendern() })
 let breite = 0; new ResizeObserver(() => { const k = $('#werk').clientWidth; if (k !== breite) { breite = k; zeigeRaeder(); zeigeKurven() } }).observe($('#werk'))
 
+// Landeswahl und Texte
+speicher.schreib('raederwerk-land', F.id)
+$('#einleitung').textContent = `Verstellen Sie einen Hebel. Das Modell rechnet, was sich in der ${TEXTE.adjektiv} Wirtschaft mitbewegt, wie stark und wie schnell.`
+$('#grenzliste').innerHTML = TEXTE.grenzen.map((g) => `<li>${esc(g)}</li>`).join('')
+$('#datenstand').textContent = TEXTE.daten
+document.querySelectorAll<HTMLElement>('#landwahl button').forEach((b) => {
+  b.setAttribute('aria-pressed', String(b.dataset.land === F.id))
+  b.addEventListener('click', () => { if (b.dataset.land === F.id) return; speicher.schreib('raederwerk-land', b.dataset.land); location.hash = b.dataset.land! }) // lädt über hashchange neu
+})
 if (leer()) szenario = structuredClone({ ...LEER, ...BEISPIELE[0][1], dauer: {} }) as Szenario
 baueHebel(); baueAnnahmen(); baueGleichungen(); bauePruefung(); if (PRIVAT) bauePrivat()
 zeigeHebel(); neuRechnen()

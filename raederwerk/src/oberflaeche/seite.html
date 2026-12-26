@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <title>TITEL</title>
-<meta name="claude:search" content="Interaktives Wirtschaftsmodell für Deutschland. Man verstellt Leitzins, Mindestlohn, Steuern oder Abgaben und sieht an einem Räderwerk, wie sich BIP, Preise, Löhne, Kredite, Branchen und Einkommensgruppen über zehn Jahre bewegen.">
+<meta name="claude:search" content="Interaktives Wirtschaftsmodell für Österreich und Deutschland. Man verstellt Leitzins, Mindestlohn, Steuern oder Abgaben und sieht an einem Räderwerk, wie sich BIP, Preise, Löhne, Kredite, Branchen und Einkommensgruppen über zehn Jahre bewegen.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Ein rechenbares Modell der deutschen Volkswirtschaft: Hebel verstellen, Wirkung sehen.">
+<meta name="description" content="Ein rechenbares Modell der österreichischen und der deutschen Volkswirtschaft: Hebel verstellen, Wirkung sehen.">
 <!--ROBOTS-->
 <style>/*STIL*/</style>
 </head>
 <body>
 <header>
   <h1>Räderwerk</h1>
-  <p>Verstellen Sie einen Hebel. Das Modell rechnet, was sich in der deutschen Wirtschaft mitbewegt, wie stark und wie schnell.</p>
+  <p id="einleitung"></p>
+  <div id="landwahl" class="wahlreihe" role="group" aria-label="Land"><button type="button" data-land="at">Österreich</button><button type="button" data-land="de">Deutschland</button></div>
 </header>
 <nav id="beispiele" aria-label="Beispiele"></nav>
 <main>
@@ -43,15 +44,8 @@
 <section id="pruefung"></section>
 <section id="grenzen">
   <h2>Was das Modell nicht kann</h2>
-  <ul>
-    <li>Es sagt keine Konjunktur voraus. Es beantwortet nur, was anders wäre, wenn ein Hebel anders stünde.</li>
-    <li>Es ist nachfragegetrieben, wie das Modell der Bundesbank. Mehr Anreize zu arbeiten oder zu investieren wirken nur langsam und klein. Wer an starke Angebotswirkungen glaubt, findet sie hier nicht.</li>
-    <li>Zinsschritte wirken eher zu schwach. Rückwirkungen über die Partnerländer im Euroraum fehlen.</li>
-    <li>Abwanderung, Steuerflucht und Folgen für Erfindungen sind nicht enthalten. Hohe Sätze für Spitzenverdiener bringen in Wirklichkeit vermutlich weniger ein.</li>
-    <li>Sehr große Eingriffe liegen außerhalb dessen, was je beobachtet wurde. Dort sind die Zahlen nur grobe Anhaltspunkte.</li>
-    <li>Haushalte sind aus veröffentlichten Tabellen nachgebildet, nicht aus Einzeldaten. Das oberste Prozent ist besonders unsicher.</li>
-  </ul>
-  <p class="klein">Daten: Eurostat (Gesamtrechnungen 2024, Input-Output-Tabelle 2022, EU-SILC, Verbrauchsstichprobe), Deutsche Bundesbank (Zinsen). Steuer- und Sozialrecht: Stand 1. Juli 2026. Leitzins: Stand 23. Dezember 2026.</p>
+  <ul id="grenzliste"></ul>
+  <p class="klein" id="datenstand"></p>
 </section>
 <div id="leiste" aria-hidden="true"></div>
 <dialog id="karte" aria-labelledby="kartentitel"></dialog>

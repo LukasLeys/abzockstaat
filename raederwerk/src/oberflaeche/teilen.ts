@@ -22,7 +22,7 @@ export function dekodieren(hash: string, extern: boolean): Szenario {
     else if (k === 'zinsregel') s.zinsregel = true
     else if (k === 'raeder') s.tarifAufRaedern = true
     else if (Object.hasOwn(HEBEL, k)) {
-      const h = HEBEL[k as HebelName] as (typeof HEBEL)[HebelName] & { extern?: boolean; dauerWaehlbar?: boolean }, x = lies(w ?? '')
+      const h = HEBEL[k as HebelName]!, x = lies(w ?? '')
       if (!Number.isFinite(x) || (h.extern && !extern)) continue
       s.hebel[k as HebelName] = Math.min(h.max, Math.max(h.min, x))
       const n = Math.round(Number(d))

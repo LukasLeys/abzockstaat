@@ -1,10 +1,11 @@
 /** Empirische Gegenproben. Ergebnis wird öffentlich ausgewiesen, auch wenn ein Band verfehlt wird. */
-import { rechne, VOR } from '../src/modell/modell.ts'
-import { mindestlohnwirkung } from '../src/modell/mindestlohn.ts'
-import { zentralwerte } from '../src/modell/parameter.ts'
-import kal from '../src/modell/kalibrierung.json' with { type: 'json' }
+import { rechne, VOR } from '../../src/modell/modell.ts'
+import { mindestlohnwirkung } from '../../src/modell/mindestlohn.ts'
+import { zentralwerte } from '../../src/modell/parameter.ts'
+import { kal } from '#land'
 
-export interface Gegenprobe { name: string; ist: number; band: [number, number]; einheit: string; trifft: boolean; anmerkung: string }
+import type { Gegenprobe } from '../typen.ts'
+
 export function gegenproben(): Gegenprobe[] {
   const aus: Gegenprobe[] = []
   const dazu = (name: string, ist: number, band: [number, number], einheit: string, anmerkung: string) =>
