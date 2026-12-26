@@ -22,12 +22,25 @@
     "pruefen": "npm run pruefen:de && npm run pruefen:at",
     "pruefen:de": "node --test \"pruefung/{gemeinsam,de}/*.test.ts\"",
     "pruefen:at": "node --conditions=at --test \"pruefung/{gemeinsam,at}/*.test.ts\"",
+    "entwuerfe": "node entwuerfe/bauen.ts",
     "typen": "tsc && tsc --customConditions at",
     "bauen": "node bauen.ts"
   },
   "devDependencies": {
+    "@fontsource-variable/afacad": "^6.0.0",
+    "@fontsource-variable/archivo": "^6.0.0",
+    "@fontsource-variable/commissioner": "^6.0.0",
+    "@fontsource-variable/familjen-grotesk": "^6.0.0",
+    "@fontsource-variable/hanken-grotesk": "^6.0.0",
+    "@fontsource-variable/jost": "^6.0.0",
+    "@fontsource-variable/literata": "^6.0.0",
+    "@fontsource-variable/overpass": "^6.0.0",
+    "@fontsource-variable/schibsted-grotesk": "^6.0.0",
+    "@fontsource-variable/sofia-sans-semi-condensed": "^6.0.0",
     "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
     "esbuild": "^0.28.2",
+    "three": "^0.188.0",
     "typescript": "^7.1.2"
   }
 }
